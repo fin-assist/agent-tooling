@@ -8,10 +8,6 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
-  queue: max
-
 jobs:
   review-origin:
     if: github.repository_owner == 'fin-assist'
@@ -25,7 +21,8 @@ jobs:
       base_sha: ${{ steps.origin.outputs.base_sha }}
       head_sha: ${{ steps.origin.outputs.head_sha }}
     steps:
-      - name: Check live PR origin without checkout
+      - &check-origin
+        name: Check live PR origin without checkout
         id: origin
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
@@ -54,7 +51,7 @@ jobs:
               ...context.repo, pull_number: number,
             });
             const repository = `${context.repo.owner}/${context.repo.repo}`;
-            if (pr.state !== 'open') return;
+            if (pr.state !== 'open' || pr.base?.ref !== 'main') return;
             for (const side of ['base', 'head']) {
               const ref = pr[side];
               const expected = payload.pull_request?.[side]?.sha;
@@ -72,6 +69,9 @@ jobs:
       needs.review-origin.outputs.allowed == 'true' &&
       needs.review-origin.outputs.attempt == github.run_attempt
     runs-on: ubuntu-latest
+    concurrency:
+      group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
+      queue: max
     timeout-minutes: 30
     permissions:
       contents: write
@@ -80,13 +80,20 @@ jobs:
       id-token: write
       actions: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # Permissions and revisions may have changed while waiting in the PR queue.
+      - *check-origin
+      - if: &still-current >-
+          steps.origin.outputs.allowed == 'true' &&
+          steps.origin.outputs.base_sha == needs.review-origin.outputs.base_sha &&
+          steps.origin.outputs.head_sha == needs.review-origin.outputs.head_sha
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ needs.review-origin.outputs.base_sha }}
           fetch-depth: 1
           # Claude fetches the private PR head after checking out the verified base.
           persist-credentials: true
-      - uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+      - if: *still-current
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # Pin Claude Opus 5.5 and keep high review effort explicit (AGENTS.md, Workflow; FIN-204).

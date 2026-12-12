@@ -1,5 +1,6 @@
 """Execute the actual read-only origin gate before any write-enabled review job."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import unittest
@@ -10,6 +11,10 @@ import yaml
 WORKFLOW = Path(__file__).resolve().parents[1] / '.github/workflows/claude.yml'
 
 
+@unittest.skipUnless(
+    os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted",
+    "Execute workflow JavaScript only on a disposable GitHub-hosted runner",
+)
 class ClaudeOriginTests(unittest.TestCase):
     def run_gate(self, payload, pull=None, failure=False, *, event=None, action=None,
                  body="@claude review", actor="reviewer", trigger="reviewer", permissions=None, attempt="1"):
@@ -53,13 +58,13 @@ const github = {rest: {repos: {getCollaboratorPermissionLevel: async args => {
             'payload': payload, 'pull': pull, 'failure': failure, 'event': event,
             'actor': actor, 'trigger': trigger, 'attempt': attempt,
             'permissions': {'reviewer': 'write'} if permissions is None else permissions,
-        })], capture_output=True, text=True, timeout=10, check=False)
+        })], capture_output=True, text=True, env={'PATH': os.environ['PATH']}, check=False)
         return result.returncode, json.loads(result.stdout)
 
     @staticmethod
     def pull(head='fin-assist/go-ci', state='open', base='fin-assist/go-ci', sha='a' * 40):
         return {'state': state, 'head': {'sha': 'b' * 40, 'repo': {'full_name': head} if head else None},
-                'base': {'sha': sha, 'repo': {'full_name': base} if base else None}}
+                'base': {'ref': 'main', 'sha': sha, 'repo': {'full_name': base} if base else None}}
 
     @staticmethod
     def review_event():
@@ -92,6 +97,14 @@ const github = {rest: {repos: {getCollaboratorPermissionLevel: async args => {
                 code, result = self.run_gate(self.review_event(), pull)
                 self.assertEqual(code, 0, result)
                 self.assertEqual(result['outputs']['allowed'], 'false')
+
+    def test_working_branches_cannot_supply_checkout_configuration(self):
+        for ref in ('feature/other', 'main-copy', 'Main', None):
+            pull = self.pull()
+            pull["base"]["ref"] = ref
+            code, result = self.run_gate(self.review_event(), pull)
+            self.assertEqual(code, 0)
+            self.assertEqual(result["outputs"], {"allowed": "false"})
 
     def test_standalone_issue_and_missing_pr_do_not_call_api(self):
         for payload in ({'issue': {'number': 6}}, {}):
@@ -150,16 +163,20 @@ const github = {rest: {repos: {getCollaboratorPermissionLevel: async args => {
                 self.assertEqual(code, 0)
                 self.assertEqual(result["outputs"], {"allowed": "false"})
 
+    def test_gate_records_the_run_attempt(self):
+        for attempt in ("1", "2"):
+            code, result = self.run_gate(self.review_event(), self.pull(), attempt=attempt)
+            self.assertEqual(code, 0)
+            self.assertEqual(result["outputs"]["attempt"], attempt)
+
+
+class ClaudeContractTests(unittest.TestCase):
     def test_only_the_current_attempt_can_authorize_the_write_job(self):
         workflow = yaml.load(WORKFLOW.read_text(), Loader=yaml.BaseLoader)
         jobs = workflow["jobs"]
         self.assertEqual(jobs["review-origin"]["outputs"]["attempt"], "${{ steps.origin.outputs.attempt }}")
         self.assertEqual(jobs["claude"]["if"], "needs.review-origin.outputs.allowed == 'true' && "
                          "needs.review-origin.outputs.attempt == github.run_attempt")
-        for attempt in ("1", "2"):
-            code, result = self.run_gate(self.review_event(), self.pull(), attempt=attempt)
-            self.assertEqual(code, 0)
-            self.assertEqual(result["outputs"]["attempt"], attempt)
 
     def test_shared_contract_and_privileges(self):
         workflow = yaml.load(WORKFLOW.read_text(), Loader=yaml.BaseLoader)
@@ -170,7 +187,12 @@ const github = {rest: {repos: {getCollaboratorPermissionLevel: async args => {
         self.assertEqual(set(workflow["jobs"]), {"review-origin", "claude"})
         origin = workflow["jobs"]["review-origin"]
         self.assertEqual(origin["if"], "github.repository_owner == 'fin-assist'")
-        self.assertEqual(workflow["concurrency"]["queue"], "max")
+        self.assertNotIn("concurrency", workflow)
+        self.assertNotIn("concurrency", origin)
+        self.assertEqual(workflow["jobs"]["claude"]["concurrency"], {
+            "group": "claude-${{ github.event.issue.number || github.event.pull_request.number }}",
+            "queue": "max",
+        })
         self.assertEqual(origin["outputs"]["head_sha"], "${{ steps.origin.outputs.head_sha }}")
         self.assertEqual(origin["permissions"], {"pull-requests": "read"})
         self.assertNotIn("secrets.", str(origin))
@@ -182,7 +204,12 @@ const github = {rest: {repos: {getCollaboratorPermissionLevel: async args => {
             "contents": "write", "pull-requests": "write", "issues": "write",
             "id-token": "write", "actions": "read",
         })
-        checkout, action = review["steps"]
+        recheck, checkout, action = review["steps"]
+        self.assertEqual(recheck, gate)
+        for step in (checkout, action):
+            self.assertEqual(step["if"], "steps.origin.outputs.allowed == 'true' && "
+                             "steps.origin.outputs.base_sha == needs.review-origin.outputs.base_sha && "
+                             "steps.origin.outputs.head_sha == needs.review-origin.outputs.head_sha")
         self.assertEqual(checkout["with"]["ref"], "${{ needs.review-origin.outputs.base_sha }}")
         self.assertEqual(origin["outputs"]["base_sha"], "${{ steps.origin.outputs.base_sha }}")
         self.assertEqual(origin["outputs"]["allowed"], "${{ steps.origin.outputs.allowed }}")
@@ -193,7 +220,7 @@ const github = {rest: {repos: {getCollaboratorPermissionLevel: async args => {
         self.assertTrue(args.startswith('--model claude-opus-5-5 --effort high '
                                         '--allowedTools "mcp__github_inline_comment__create_inline_comment"'))
         self.assertIn("commit_id ${{ needs.review-origin.outputs.head_sha }}", args)
-        self.assertIn("side RIGHT", args)
+        self.assertIn("side RIGHT for inline findings on added lines only.", args)
 
     def test_documented_caller_matches_the_contract(self):
         readme = (WORKFLOW.parents[2] / "README.md").read_text()
