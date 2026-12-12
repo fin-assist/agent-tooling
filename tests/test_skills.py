@@ -64,6 +64,32 @@ class TestSnapshot(unittest.TestCase):
         data = self.files[notice]
         source = intermediary["notice_source"]
         self.assertEqual(sha256(data).hexdigest(), source["sha256"])
+        self.assert_notice_blob(data, source)
+
+    def assert_notice_blob(self, data, source):
         # Git hashes the object type and byte length with the original content.
         blob = f"blob {len(data)}\0".encode("ascii") + data
         self.assertEqual(sha1(blob, usedforsecurity=False).hexdigest(), source["git_blob_sha"])
+
+    def test_review_skill_carries_both_mit_notices(self):
+        name = "code-review-and-quality"
+        skill = self.manifest["skills"][name]
+        self.assertEqual(skill["license"], "MIT")
+        self.assertEqual(skill["intermediary"]["license"], "MIT")
+        notices = {
+            "licenses/addyosmani-MIT.txt": "LICENSE",
+            "licenses/engineering-suite-MIT.txt": "ENGINEERING-SUITE-LICENSE.txt",
+        }
+        self.assertCountEqual(skill["licenses"], notices.keys())
+        for notice, filename in notices.items():
+            with self.subTest(notice=notice):
+                path = f"vendor/{name}/{filename}"
+                self.assertIn(path, skill["materials"])
+                self.assertEqual(self.files[path], self.files[notice])
+
+    def test_addy_notice_matches_comparison_revision(self):
+        skill = self.manifest["skills"]["code-review-and-quality"]
+        source = skill["notice_source"]
+        self.assertEqual(source["url"], f'{skill["url"]}/blob/{skill["comparison_revision"]}/LICENSE')
+        data = self.files["licenses/addyosmani-MIT.txt"]
+        self.assert_notice_blob(data, source)

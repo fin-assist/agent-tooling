@@ -4,6 +4,8 @@
 [FIN-747](https://finassist.youtrack.cloud/issue/FIN-747) продолжает пилот
 [локального раннера](https://github.com/fin-assist/codex-review-runner).
 
+[Лицензии сторонних материалов и правила копирования навыка](THIRD_PARTY_NOTICES.md)
+
 ## Подключение
 
 1. Убедитесь, что обе ветки main защищены, а GitHub Actions разрешает приватным
