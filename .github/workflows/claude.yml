@@ -21,6 +21,7 @@ jobs:
       pull-requests: read
     outputs:
       allowed: ${{ steps.origin.outputs.allowed }}
+      attempt: ${{ steps.origin.outputs.attempt }}
       base_sha: ${{ steps.origin.outputs.base_sha }}
       head_sha: ${{ steps.origin.outputs.head_sha }}
     steps:
@@ -58,15 +59,18 @@ jobs:
               const ref = pr[side];
               const expected = payload.pull_request?.[side]?.sha;
               if (ref?.repo?.full_name !== repository || !/^[0-9a-f]{40}$/.test(ref.sha) ||
-                  (expected && ref.sha !== expected)) return;
+                  (eventName !== 'issue_comment' && ref.sha !== expected)) return;
             }
+            core.setOutput('attempt', process.env.GITHUB_RUN_ATTEMPT);
             core.setOutput('head_sha', pr.head.sha);
             core.setOutput('base_sha', pr.base.sha);
             core.setOutput('allowed', 'true');
 
   claude:
     needs: review-origin
-    if: needs.review-origin.outputs.allowed == 'true'
+    if: >-
+      needs.review-origin.outputs.allowed == 'true' &&
+      needs.review-origin.outputs.attempt == github.run_attempt
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
