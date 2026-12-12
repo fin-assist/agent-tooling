@@ -68,3 +68,57 @@ AGENTS.md потребителя. Не включайте ожидаемый о�
 ## Навыки
 
 [Общие исходники и лицензии](skills/README.md) для проверки доступа штатного GitHub Codex.
+
+## Claude Code
+
+[Общий workflow Claude](.github/workflows/claude.yml) для приватных репозиториев
+fin-assist запускается через workflow_call на GitHub-hosted Ubuntu. Локальный
+раннер и настройки Codex CLI в нём не участвуют. Для подключения нужны
+установленное в репозитории приложение Claude и секрет CLAUDE_CODE_OAUTH_TOKEN
+у потребителя. Не передавайте остальные секреты через inherit.
+
+Вызов из `.github/workflows/claude.yml` потребителя для профиля с правом записи
+в содержимое репозитория приведён ниже. Перед переключением сравните права
+и правила выбора базовой ревизии. Этот профиль не подходит для go-bff-template
+с правом чтения и отдельными правилами базовой ветки.
+
+```yaml
+name: Claude Code
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+
+permissions: {}
+jobs:
+  review:
+    if: contains(github.event.comment.body || github.event.review.body, '@claude')
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+    uses: fin-assist/agent-tooling/.github/workflows/claude.yml@main
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+```
+
+Первая задача запрашивает актуальный PR через GitHub API без checkout и доступа
+к секрету Claude. Для закрытого PR, отдельной issue, форка, удалённой ветки
+с недоступным репозиторием или ошибки API задача с правами записи не запускается.
+После проверки исходный checkout берёт точный base SHA. Как и в пилотах,
+для последующей загрузки приватной ветки сохраняются учётные данные checkout
+до завершения задания. Не добавляйте шаги выполнения кода PR или публикации
+содержимого рабочей папки. Применяются исходные настройки Claude Opus 5.5,
+high и встроенного инструмента inline-комментариев.
+
+Для локальной проверки нужны Python, PyYAML и Node.js. Выполните
+`python3 -B -m unittest discover -s tests -p test_claude_workflow.py`.
+Тесты подменяют GitHub API. Доступность приложения и OAuth проверяется отдельно.
+При ошибке авторизации проверьте установку приложения и доступ к секрету
+в репозитории-потребителе без вывода его значения. Для отката восстановите
+предыдущие workflow и тесты потребителя одним PR.
