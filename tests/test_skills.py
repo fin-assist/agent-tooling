@@ -27,11 +27,24 @@ class TestSnapshot(unittest.TestCase):
         manifest = json.loads((SKILLS / "snapshot.json").read_text(encoding="utf-8"))
         files = manifest["files_sha256"]
         self.assertTrue(manifest["skills"])
+        directories = {p.name for p in (SKILLS / "vendor").iterdir() if p.is_dir()}
+        self.assertEqual(set(manifest["skills"]), directories)
+        licenses = set()
         for name, metadata in manifest["skills"].items():
             with self.subTest(skill=name):
                 self.assertTrue(metadata["licenses"])
-                for path in metadata["licenses"]:
-                    self.assertIn(path, files)
-                for path in metadata["materials"]:
-                    self.assertIn(path, files)
-                self.assertIn(f"vendor/{name}/SKILL.md", metadata["materials"])
+                licenses.update(metadata["licenses"])
+                prefix = f"vendor/{name}/"
+                self.assertCountEqual(metadata["materials"], [p for p in files if p.startswith(prefix)])
+                self.assertIn(prefix + "SKILL.md", metadata["materials"])
+        self.assertEqual(licenses, {p for p in files if p.startswith("licenses/")})
+
+    def test_engineering_suite_notice_matches_its_source(self):
+        manifest = json.loads((SKILLS / "snapshot.json").read_text(encoding="utf-8"))
+        skill = manifest["skills"]["code-review-and-quality"]
+        intermediary = skill["intermediary"]
+        notice = "licenses/engineering-suite-MIT.txt"
+        self.assertEqual(intermediary["licenses"], [notice])
+        self.assertIn(notice, skill["licenses"])
+        self.assertEqual(sha256((SKILLS / notice).read_bytes()).hexdigest(),
+                         intermediary["notice_source"]["sha256"])
