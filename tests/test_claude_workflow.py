@@ -17,12 +17,16 @@ WORKFLOW = Path(__file__).resolve().parents[1] / '.github/workflows/claude.yml'
 )
 class ClaudeOriginTests(unittest.TestCase):
     def run_gate(self, payload, pull=None, failure=False, *, event=None, action=None,
-                 body="@claude review", actor="reviewer", trigger="reviewer", permissions=None, attempt="1"):
+                 body="@claude review", actor="reviewer", trigger="reviewer", permissions=None, attempt="1",
+                 commit_id="b" * 40, author=None, user_type="User"):
         event = event or ("issue_comment" if "issue" in payload else "pull_request_review")
         is_review = event == "pull_request_review"
+        request = {"body": body, "user": {"login": actor if author is None else author, "type": user_type}}
+        if event != "issue_comment" and commit_id is not None:
+            request["commit_id"] = commit_id
         payload = {
             "action": action or ("submitted" if is_review else "created"),
-            "review" if is_review else "comment": {"body": body, "user": {"login": actor, "type": "User"}},
+            "review" if is_review else "comment": request,
             **payload,
         }
         workflow = yaml.load(WORKFLOW.read_text(), Loader=yaml.BaseLoader)
@@ -36,6 +40,7 @@ process.env.GITHUB_RUN_ATTEMPT = input.attempt;
 const context = {actor: input.actor, eventName: input.event, repo: {owner: 'fin-assist', repo: 'go-ci'}, payload: input.payload};
 const core = {setOutput: (key, value) => {outputs[key] = value;}};
 const github = {rest: {repos: {getCollaboratorPermissionLevel: async args => {
+  calls.push(args);
   const role = input.permissions[args.username];
   if (!role) throw new Error('Permission lookup failed');
   return {data: {permission: role}};
@@ -78,8 +83,10 @@ const github = {rest: {repos: {getCollaboratorPermissionLevel: async args => {
                 code, result = self.run_gate(payload, self.pull())
                 self.assertEqual(code, 0, result)
                 self.assertEqual(result['outputs'], {'allowed': 'true', 'attempt': '1', 'base_sha': 'a' * 40, 'head_sha': 'b' * 40})
-                self.assertEqual(result['calls'], [{'owner': 'fin-assist', 'repo': 'go-ci',
-                                                    'pull_number': 6}])
+                self.assertEqual(result['calls'], [
+                    {'owner': 'fin-assist', 'repo': 'go-ci', 'username': 'reviewer'},
+                    {'owner': 'fin-assist', 'repo': 'go-ci', 'pull_number': 6},
+                ])
 
     def test_fork_pr_is_denied_even_if_comment_event_has_base_repo_permissions(self):
         for payload in ({'issue': {'number': 6, 'pull_request': {'url': 'ignored'}}},
@@ -133,6 +140,20 @@ const github = {rest: {repos: {getCollaboratorPermissionLevel: async args => {
                         self.assertEqual(result["calls"], [])
         _, result = self.run_gate(self.review_event(), self.pull(), event="push")
         self.assertEqual(result["outputs"]["allowed"], "false")
+        self.assertEqual(result["calls"], [])
+        for kwargs in ({"author": "other"}, {"user_type": "Bot"}):
+            code, result = self.run_gate(self.review_event(), self.pull(), **kwargs)
+            self.assertEqual(code, 0)
+            self.assertEqual(result, {"outputs": {"allowed": "false"}, "calls": []})
+
+    def test_review_command_must_belong_to_the_current_head(self):
+        for event in ("pull_request_review", "pull_request_review_comment"):
+            for commit in ("c" * 40, None, ""):
+                with self.subTest(event=event, commit=commit):
+                    code, result = self.run_gate(self.review_event(), self.pull(), event=event, commit_id=commit)
+                    self.assertEqual(code, 0)
+                    self.assertEqual(result["outputs"], {"allowed": "false"})
+                    self.assertEqual(result["calls"], [])
 
     def test_write_access_for_author_and_rerun_actor(self):
         payload = self.review_event()
@@ -142,17 +163,22 @@ const github = {rest: {repos: {getCollaboratorPermissionLevel: async args => {
                                          permissions={"reviewer": author, "rerun": trigger})
             self.assertEqual(code, 0)
             self.assertEqual(result["outputs"]["allowed"], str(allowed).lower())
+            users = ["reviewer", "rerun"] if author == "write" or author == "admin" else ["reviewer"]
+            self.assertEqual([call.get("username") for call in result["calls"]],
+                             users + ([None] if allowed else []))
         code, result = self.run_gate(payload, self.pull(), permissions={})
         self.assertNotEqual(code, 0)
         self.assertEqual(result["outputs"], {"allowed": "false"})
 
     def test_changed_review_revision_fails_closed(self):
-        for side in ("base", "head"):
-            payload = self.review_event()
-            payload["pull_request"][side]["sha"] = "c" * 40
-            code, result = self.run_gate(payload, self.pull())
-            self.assertEqual(code, 0)
-            self.assertEqual(result["outputs"], {"allowed": "false"})
+        for event in ("pull_request_review", "pull_request_review_comment"):
+            for side in ("base", "head"):
+                pull = self.pull()
+                pull[side]["sha"] = "c" * 40
+                code, result = self.run_gate(self.review_event(), pull, event=event)
+                self.assertEqual(code, 0)
+                self.assertEqual(result["calls"][-1]["pull_number"], 6)
+                self.assertEqual(result["outputs"], {"allowed": "false"})
 
     def test_missing_event_sha_is_denied_for_both_review_events(self):
         for event in ("pull_request_review", "pull_request_review_comment"):
@@ -231,7 +257,10 @@ class ClaudeContractTests(unittest.TestCase):
             "pull_request_review_comment": {"types": ["created"]},
             "pull_request_review": {"types": ["submitted"]},
         })
+        self.assertEqual(caller["permissions"], {})
+        self.assertNotIn("concurrency", caller)
         job, = caller["jobs"].values()
+        self.assertEqual(job["if"], "contains(github.event.comment.body || github.event.review.body, '@claude')")
         self.assertEqual(job["uses"], "fin-assist/agent-tooling/.github/workflows/claude.yml@main")
         self.assertEqual(job["secrets"], {"CLAUDE_CODE_OAUTH_TOKEN": "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}"})
         workflow = yaml.load(WORKFLOW.read_text(), Loader=yaml.BaseLoader)

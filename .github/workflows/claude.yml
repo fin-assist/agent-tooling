@@ -36,6 +36,8 @@ jobs:
             const request = review ? payload.review : payload.comment;
             if (!request?.body?.toLowerCase().includes('@claude') ||
                 request.user?.type !== 'User' || request.user.login !== actor) return;
+            if (eventName !== 'issue_comment' &&
+                (!request.commit_id || request.commit_id !== payload.pull_request?.head?.sha)) return;
             const number = eventName === 'issue_comment'
               ? (payload.issue?.pull_request && payload.issue.number)
               : payload.pull_request?.number;
