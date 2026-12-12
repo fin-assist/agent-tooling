@@ -10,16 +10,11 @@ permissions: {}
 
 concurrency:
   group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   review-origin:
-    if: >-
-      github.repository_owner == 'fin-assist' &&
-      (((github.event_name == 'issue_comment' || github.event_name == 'pull_request_review_comment') &&
-        github.event.action == 'created' && contains(github.event.comment.body, '@claude')) ||
-       (github.event_name == 'pull_request_review' && github.event.action == 'submitted' &&
-        contains(github.event.review.body, '@claude')))
+    if: github.repository_owner == 'fin-assist'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -27,6 +22,7 @@ jobs:
     outputs:
       allowed: ${{ steps.origin.outputs.allowed }}
       base_sha: ${{ steps.origin.outputs.base_sha }}
+      head_sha: ${{ steps.origin.outputs.head_sha }}
     steps:
       - name: Check live PR origin without checkout
         id: origin
@@ -34,15 +30,37 @@ jobs:
         with:
           script: |
             core.setOutput('allowed', 'false');
-            const number = context.payload.pull_request?.number ??
-              (context.payload.issue?.pull_request ? context.payload.issue.number : undefined);
-            if (!number) return;
+            const { eventName, payload, actor } = context;
+            const review = eventName === 'pull_request_review';
+            const comment = eventName === 'issue_comment' || eventName === 'pull_request_review_comment';
+            if (!(review && payload.action === 'submitted') &&
+                !(comment && payload.action === 'created')) return;
+            const request = review ? payload.review : payload.comment;
+            if (!request?.body?.toLowerCase().includes('@claude') ||
+                request.user?.type !== 'User' || request.user.login !== actor) return;
+            const number = eventName === 'issue_comment'
+              ? (payload.issue?.pull_request && payload.issue.number)
+              : payload.pull_request?.number;
+            if (!Number.isSafeInteger(number) || number < 1) return;
+            for (const username of new Set([actor, process.env.GITHUB_TRIGGERING_ACTOR])) {
+              if (!username) return;
+              const { data } = await github.rest.repos.getCollaboratorPermissionLevel({
+                ...context.repo, username,
+              });
+              if (!['admin', 'write'].includes(data.permission)) return;
+            }
             const { data: pr } = await github.rest.pulls.get({
               ...context.repo, pull_number: number,
             });
             const repository = `${context.repo.owner}/${context.repo.repo}`;
-            if (pr.state !== 'open' || pr.head.repo?.full_name !== repository ||
-                pr.base.repo?.full_name !== repository || !/^[0-9a-f]{40}$/.test(pr.base.sha)) return;
+            if (pr.state !== 'open') return;
+            for (const side of ['base', 'head']) {
+              const ref = pr[side];
+              const expected = payload.pull_request?.[side]?.sha;
+              if (ref?.repo?.full_name !== repository || !/^[0-9a-f]{40}$/.test(ref.sha) ||
+                  (expected && ref.sha !== expected)) return;
+            }
+            core.setOutput('head_sha', pr.head.sha);
             core.setOutput('base_sha', pr.base.sha);
             core.setOutput('allowed', 'true');
 
@@ -70,4 +88,11 @@ jobs:
           # Pin Claude Opus 5.5 and keep high review effort explicit (AGENTS.md, Workflow; FIN-204).
           # Review findings go on diff lines as conversations (AGENTS.md); the action starts the inline-comment
           # tool only when it is allowed here.
-          claude_args: '--model claude-opus-5-5 --effort high --allowedTools "mcp__github_inline_comment__create_inline_comment"'
+          claude_args: >-
+            --model claude-opus-5-5 --effort high
+            --allowedTools "mcp__github_inline_comment__create_inline_comment"
+            --append-system-prompt "Review the verified PR revision only. Before posting, confirm the PR
+            is still open with base ${{ needs.review-origin.outputs.base_sha }} and head
+            ${{ needs.review-origin.outputs.head_sha }}. Stop if the revision changed or cannot be verified.
+            Use commit_id ${{ needs.review-origin.outputs.head_sha }} and side RIGHT for inline findings
+            on added lines only. Never run PR code."
