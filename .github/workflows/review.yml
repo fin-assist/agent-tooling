@@ -1,0 +1,82 @@
+name: Shared Codex CLI review
+
+on:
+  workflow_call:
+
+permissions: {}
+
+concurrency:
+  # Unrelated comments must not cancel an in-progress review.
+  group: >-
+    ${{
+        github.event_name == 'issue_comment' &&
+        github.repository_owner == 'fin-assist' &&
+        (github.repository_id == '1436974551' || github.repository_id == '1466483276' ||
+         github.repository_id == '1493981490') &&
+        github.workflow_ref == format('{0}/.github/workflows/codex-cli-review.yml@refs/heads/main', github.repository) &&
+        github.ref == 'refs/heads/main' &&
+        github.ref_protected &&
+        github.actor_id == '10077243' &&
+        github.triggering_actor == 'avtomon' &&
+        github.event.issue.pull_request &&
+        (github.event.comment.body == '@openai-review' ||
+         startsWith(github.event.comment.body, '@openai-review ') ||
+         startsWith(github.event.comment.body, fromJSON('"@openai-review\t"')) ||
+         startsWith(github.event.comment.body, fromJSON('"@openai-review\r"')) ||
+         startsWith(github.event.comment.body, fromJSON('"@openai-review\n"'))) &&
+        format('codex-cli-review-{0}', github.event.issue.number) ||
+        format('codex-cli-review-skipped-{0}', github.run_id)
+    }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: >-
+      github.event_name == 'issue_comment' &&
+      github.repository_owner == 'fin-assist' &&
+      (github.repository_id == '1436974551' || github.repository_id == '1466483276' ||
+       github.repository_id == '1493981490') &&
+      github.workflow_ref == format('{0}/.github/workflows/codex-cli-review.yml@refs/heads/main', github.repository) &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected &&
+      github.actor_id == '10077243' &&
+      github.triggering_actor == 'avtomon' &&
+      github.event.issue.pull_request &&
+      (github.event.comment.body == '@openai-review' ||
+       startsWith(github.event.comment.body, '@openai-review ') ||
+       startsWith(github.event.comment.body, fromJSON('"@openai-review\t"')) ||
+       startsWith(github.event.comment.body, fromJSON('"@openai-review\r"')) ||
+       startsWith(github.event.comment.body, fromJSON('"@openai-review\n"')))
+    runs-on:
+      group: bank-bff-codex-cli-pilot
+      labels: macOS
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      review: ${{ steps.result.outputs.review }}
+    steps:
+      - uses: $/actions/review
+        id: result
+        with:
+          operation: review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHARED_SHA: ${{ job.workflow_sha }}
+
+  publish:
+    needs: review
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: $/actions/review
+        with:
+          operation: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHARED_SHA: ${{ job.workflow_sha }}
+          REVIEW_JSON: ${{ needs.review.outputs.review }}

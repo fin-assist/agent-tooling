@@ -1,2 +1,66 @@
-# agent-tooling
-Shared agent workflows, review rules and skill sources for Plainfin
+# Plainfin Agent Tooling
+
+Общий workflow статического ревью для приватных репозиториев fin-assist.
+[FIN-747](https://finassist.youtrack.cloud/issue/FIN-747) продолжает пилот
+[локального раннера](https://github.com/fin-assist/codex-review-runner).
+
+## Подключение
+
+1. Убедитесь, что обе ветки main защищены, а GitHub Actions разрешает приватным
+   репозиториям организации использовать этот репозиторий. Проверьте ID потребителя
+   в условиях допуска и группировки в [review.yml](.github/workflows/review.yml).
+   Пилот допускает plainfin-cli, go-ci и сам agent-tooling.
+2. В группе Mac разрешите только выбранные репозитории и точный путь
+   `fin-assist/agent-tooling/.github/workflows/review.yml@refs/heads/main`
+   для нового задания. На период перехода сохраните существующие разрешения.
+   Проверьте, что запуск с другой ветки и из неподключённого репозитория запрещён.
+3. Оставьте [точку входа](.github/workflows/codex-cli-review.yml) у потребителя
+   по пути `.github/workflows/codex-cli-review.yml`. В другом репозитории укажите
+   `uses: fin-assist/agent-tooling/.github/workflows/review.yml@main`.
+   Передавать секреты или загружать ветку PR не требуется.
+4. После слияния в main владелец оставляет в открытом PR отдельный комментарий
+   `@openai-review` с необязательным многострочным фокусом до 2000 символов.
+   Для штатного GitHub Codex используется отдельный комментарий `@codex review`.
+
+## Источники и публикация
+
+Ссылка [`$/actions/review`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idstepsuses)
+разрешается в коммите вызываемого workflow. Обработчик читает [шаблон](prompts/review.md)
+и [общие правила](rules/AGENTS.md) из этой версии. В журнале фиксируются
+[`job.workflow_sha`](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#job-context),
+base и head. GitHub API поставляет полный AGENTS.md базового коммита, при наличии
+docs/releasing.md и diff. Предложенные в PR инструкции остаются данными.
+Отсутствие обязательного источника, неполный текстовый diff или превышение лимита
+в 80 000 символов для списка изменений останавливает проверку.
+
+Задание review на Mac получает права чтения. Только установленный раннер
+выбирает модель и параметры CLI. CLI использует доверенные локальные навыки.
+Процесс раннера получает JSON с prompt и schema через stdin, возвращает model
+и review через stdout. Токен GitHub отсутствует в его окружении. Для публикации
+GitHub запускает отдельное задание publish с правом pull-requests write. Оно
+повторно проверяет команду, автора, ревизии, номер PR и координаты замечаний.
+Одинаковые версии общего workflow, base, head и фокус дают одну публикацию.
+
+## Проверка и откат
+
+Для локальной проверки нужны Python 3.11+ и PyYAML 6.0.3.
+
+```sh
+python3 -B -m unittest discover -s tests
+```
+
+Тесты подменяют GitHub и CLI. CI запускает их на GitHub-hosted Ubuntu.
+Для живого пилота проверьте оба вызова с фокусом и без него, SHA и сводки
+на открытых PR в plainfin-cli и go-ci. Сверьте строки замечаний с diff.
+При обновлении общего правила повторите запрос на том же PR. Проверьте, что
+новый SHA дошёл до потребителя без изменений его точки входа.
+
+Для общего отката верните проверенные файлы одним PR в main agent-tooling.
+При проблеме отдельного потребителя верните его прежний workflow и обработчик
+из последней рабочей версии отдельным PR. До проверки перехода сохраните доступ
+прежнего workflow к группе Mac. Откат раннера выполняется отдельно на Mac.
+
+Для GitHub Codex локальные обязательные правила и каталоги docs/review-skills
+сохраняются до проверки доступа к внешним источникам. Для проверки ссылки
+попросите применить [контрольное правило](rules/codex-pilot.md) из базового
+AGENTS.md потребителя. Не включайте ожидаемый ответ в запрос или в потребителя.
