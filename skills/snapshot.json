@@ -1,0 +1,48 @@
+{
+  "skills": {
+    "code-review-and-quality": {
+      "url": "https://github.com/addyosmani/agent-skills",
+      "comparison_revision": "301b02b12bff98e4688e6984af6556802322bbde",
+      "path": "skills/code-review-and-quality",
+      "local_differences": [
+        "SKILL.md",
+        "references/performance-checklist.md",
+        "references/security-checklist.md"
+      ],
+      "license": "MIT",
+      "licenses": [
+        "licenses/addyosmani-MIT.txt",
+        "licenses/engineering-suite-MIT.txt"
+      ],
+      "snapshot": "2026-11-04",
+      "intermediary": {
+        "package": "engineering-suite@openai-curated-remote",
+        "version": "1.1.1",
+        "basis": "Preserved references identify this intermediary; attribution is retained without inferring authorship of every difference from Addy upstream. The package is no longer installed locally.",
+        "license": "MIT",
+        "licenses": [
+          "licenses/engineering-suite-MIT.txt"
+        ],
+        "notice_source": {
+          "url": "https://github.com/fin-assist/go-service-template/blob/77491fb876eb124fd9c085deb24a9ff9432e4514/docs/review-skills/licenses/MIT.txt",
+          "git_blob_sha": "79d4137f6a9773b62dbe6375f88099a3c5246fa9",
+          "sha256": "cf528a33542cc035fc8063e7e924505d4b8464f4361d9ef18f6728918594254f"
+        }
+      },
+      "materials": [
+        "vendor/code-review-and-quality/LICENSE",
+        "vendor/code-review-and-quality/SKILL.md",
+        "vendor/code-review-and-quality/references/performance-checklist.md",
+        "vendor/code-review-and-quality/references/security-checklist.md"
+      ]
+    }
+  },
+  "files_sha256": {
+    "vendor/code-review-and-quality/LICENSE": "6f202f8bd568cd730dbb2b0d1f8e243bc74c2fa1f64dbce9b2c7ea08bd5c9fd7",
+    "vendor/code-review-and-quality/SKILL.md": "89f97f166b08f72750f706a3355d7963cee12b335068efcb4e208f768c89f0f4",
+    "vendor/code-review-and-quality/references/performance-checklist.md": "69b3fcdf5d3ae9bf8eb0fd5360c20682640d488c5f4ff9f276e3e2e69fd56883",
+    "vendor/code-review-and-quality/references/security-checklist.md": "9fe6bfa63bc598b59c5c8fdb2b2ea2dba92ab633a9ca4afd010eb78519d07474",
+    "licenses/addyosmani-MIT.txt": "6f202f8bd568cd730dbb2b0d1f8e243bc74c2fa1f64dbce9b2c7ea08bd5c9fd7",
+    "licenses/engineering-suite-MIT.txt": "cf528a33542cc035fc8063e7e924505d4b8464f4361d9ef18f6728918594254f"
+  }
+}
