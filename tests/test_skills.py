@@ -37,15 +37,22 @@ class TestSnapshot(unittest.TestCase):
         self.assertTrue(skills)
         self.assertEqual(set(skills), directories)
         licenses = set()
+        materials = set()
         for name, metadata in skills.items():
             with self.subTest(skill=name):
+                self.assertRegex(metadata["url"], r"\Ahttps://github[.]com/[\w.-]+/[\w.-]+\Z")
+                self.assertRegex(metadata["comparison_revision"], r"\A[0-9a-f]{40}\Z")
+                self.assertEqual(metadata["path"], f"skills/{name}")
+                self.assertRegex(metadata["license"], r"\S")
                 self.assertTrue(metadata["licenses"])
                 licenses.update(metadata["licenses"])
                 prefix = f"vendor/{name}/"
                 self.assertCountEqual(metadata["materials"], [p for p in self.files if p.startswith(prefix)])
+                materials.update(metadata["materials"])
                 guide = self.files[prefix + "SKILL.md"].decode("utf-8")
                 for reference in re.findall(r'(?<![\w/.-])(references/[\w./-]+)', guide):
                     self.assertIn(prefix + reference, metadata["materials"])
+        self.assertEqual(materials, {p for p in self.files if p.startswith("vendor/")})
         self.assertEqual(licenses, {p for p in self.files if p.startswith("licenses/")})
 
     def test_engineering_suite_notice_matches_its_source(self):
