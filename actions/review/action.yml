@@ -1,0 +1,28 @@
+name: Plainfin PR review
+description: Run the installed reviewer or publish a checked result
+inputs:
+  operation:
+    description: review or publish
+    required: true
+outputs:
+  review:
+    description: Review bound to the workflow and PR revisions
+    value: ${{ steps.run.outputs.review }}
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      env:
+        OPERATION: ${{ inputs.operation }}
+      run: |
+        set -euo pipefail
+        result="$(mktemp "$RUNNER_TEMP/review.XXXXXXXX")"
+        trap 'rm -f -- "$result"' EXIT
+        if [[ "$OPERATION" == publish ]]; then
+          printf '%s' "$REVIEW_JSON" > "$result"
+        fi
+        python3 -I "$GITHUB_ACTION_PATH/codex_cli_review.py" "$OPERATION" "$result"
+        if [[ "$OPERATION" == review ]]; then
+          printf 'review=%s\n' "$(cat "$result")" >> "$GITHUB_OUTPUT"
+        fi
