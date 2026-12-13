@@ -113,3 +113,28 @@ class TestSnapshot(unittest.TestCase):
         self.assertEqual(source["url"], f'{skill["url"]}/blob/{skill["comparison_revision"]}/LICENSE')
         data = self.files["licenses/addyosmani-MIT.txt"]
         self.assert_notice_blob(data, source)
+
+    def test_engineering_profiles_keep_both_original_notices(self):
+        names = ("observability-and-instrumentation", "security-and-hardening")
+        prefixes = tuple(f"vendor/{n}/" for n in names)
+        files = {path: sha256(data).hexdigest() for path, data in self.files.items()
+                 if path.startswith(prefixes) and path.endswith(".md")}
+        digest = sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
+        self.assertEqual(digest, "689b7b511ad40a546460325e59aad13f13ab664272a46473c35fc4e929debe4e")
+        for name in names:
+            with self.subTest(skill=name):
+                skill = self.manifest["skills"][name]
+                self.assertEqual(skill["license"], "MIT")
+                self.assertEqual(skill["intermediary_ref"], "#/skills/code-review-and-quality/intermediary")
+                source = self.manifest
+                for field in skill["intermediary_ref"][2:].split("/"):
+                    source = source[field]
+                self.assertEqual(source["package"], "engineering-suite@openai-curated-remote")
+                self.assertEqual(source["version"], "1.1.1")
+                base = self.manifest["skills"]["code-review-and-quality"]
+                self.assertCountEqual(skill["licenses"], base["licenses"])
+                for file in ("LICENSE", "ENGINEERING-SUITE-LICENSE.txt"):
+                    self.assertEqual(self.files[f"vendor/{name}/{file}"], self.files[f"vendor/code-review-and-quality/{file}"])
+                source = skill["notice_source"]
+                self.assertEqual(source["url"], f'{skill["url"]}/blob/{skill["comparison_revision"]}/LICENSE')
+                self.assert_notice_blob(self.files["licenses/addyosmani-MIT.txt"], source)
