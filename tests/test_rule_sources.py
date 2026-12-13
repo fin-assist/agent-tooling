@@ -99,6 +99,15 @@ class TestRuleSources(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Code Review Rules"):
             active_headings(assemble_rules(page, {}))
 
+    def test_inventory_rejects_comment_only_review_sections(self):
+        for body in ("<!-- Pending -->", "<!-- Draft\n\nCheck access.\n-->", "<!-- A --> <!-- B -->"):
+            with self.subTest(body=body):
+                page = "## Code Review Rules\n\n" + body + "\n" + LOCAL_SECTION
+                with self.assertRaisesRegex(ValueError, "Code Review Rules"):
+                    active_headings(assemble_rules(page, {}))
+                page += "Check access. <!-- Added recently -->\n"
+                self.assertEqual(active_headings(assemble_rules(page, {})), ["## Code Review Rules"])
+
     def test_invalid_sources_fail(self):
         for text in ("# A\n\n", "# A\n\none\n# A\n\ntwo\n", "# A\n\n[a](../shared.md#a)\n"):
             with self.subTest(text=text), self.assertRaises(ValueError):

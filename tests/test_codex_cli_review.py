@@ -478,6 +478,15 @@ class TestSharedMaterials(unittest.TestCase):
         extra = additional_rules(base + "\n  - Verify signature.", base)
         self.assertEqual(extra, title + scope + "\n\n  - Verify signature.")
 
+    def test_remove_item_condition_without_adding_children(self):
+        from codex_cli_review import additional_rules
+        central = "## Code Review Rules\n\n- Verify rollback."
+        for condition in ("\n\n  Only on releases.", "\n\n  On releases.\n\n  With migrations."):
+            base = central + condition
+            self.assertEqual(additional_rules(central, base), central)
+            self.assertEqual(additional_rules(base, central), base)
+            self.assertEqual(additional_rules(base, base), "")
+
     def test_self_review_uses_own_instructions_and_preserves_base(self):
         with patch.dict(os.environ, {
             "GITHUB_REPOSITORY": "fin-assist/agent-tooling", "GITHUB_REPOSITORY_ID": "1493981490",

@@ -378,40 +378,47 @@ def instruction_sections(text):
 
 
 def contextual_blocks(blocks):
-    """Keep the lead paragraph and list ancestry, including across blank lines."""
+    """Collect each item's complete text before comparing it or its children."""
     lead = ()
     items = []
+    grouped = []
     for example, text in blocks:
         first_line = text.partition("\n")[0].expandtabs(4)
         indent = len(first_line) - len(first_line.lstrip(" "))
         while items and indent < items[-1][0]:
             items.pop()
         item = None if example else LIST_ITEM.match(first_line)
+        if items and not item and not example:
+            items[-1][1].append(text)
+            continue
+
+        parts = [text]
+        parents = ()
         if item or items:
-            parents = lead + tuple(part for _, parts in items for part in parts)
-            yield example, parents, text
-            if item:
-                # The marker width determines where this item's children can start.
-                items.append((item.end(), [text]))
-            elif not example:
-                # A continuation can narrow the scope of subsequent child checks.
-                items[-1][1].append(text)
+            parents = lead + tuple(parent for _, parent in items)
         else:
-            yield example, (), text
-            lead = () if example else (text,)
+            lead = () if example else (parts,)
+        grouped.append((example, parents, parts))
+        if item:
+            # The marker width determines where this item's children can start.
+            items.append((item.end(), parts))
+
+    for example, parents, parts in grouped:
+        yield example, tuple("\n\n".join(parent) for parent in parents), "\n\n".join(parts)
 
 
 def validated_sections(central):
     """Apply the same review policy requirements during inventory checks and live review."""
     sections = list(instruction_sections(central))
     review_sections = 0
-    has_review_rules = False
+    instructions = []
     for path, blocks in sections:
         if path and path[-1] == "## Code Review Rules":
             review_sections += 1
-        if "## Code Review Rules" in path and any(not example for example, _ in blocks):
-            has_review_rules = True
-    if review_sections != 1 or not has_review_rules:
+        if "## Code Review Rules" in path:
+            instructions.extend(text for example, text in blocks if not example)
+    visible = re.sub(r"<!--.*?(?:-->|\Z)", "", "\n".join(instructions), flags=re.DOTALL)
+    if review_sections != 1 or not visible.strip():
         raise ValueError("Missing, empty or duplicate central Code Review Rules.")
     return sections
 
