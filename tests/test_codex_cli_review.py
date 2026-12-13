@@ -298,7 +298,10 @@ class TestReviewMaterials(unittest.TestCase):
 
 class TestSharedMaterials(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch.dict(os.environ, {"SHARED_SHA": SHARED, "GITHUB_REPOSITORY": REPOSITORY}))
+        self.enterContext(patch.dict(os.environ, {
+            "SHARED_SHA": SHARED, "GITHUB_REPOSITORY": "fin-assist/go-ci",
+            "GITHUB_REPOSITORY_ID": str(REPOSITORY_ID),
+        }))
         self.pull = {"number": 123, "base": {"sha": "a" * 40}, "head": {"sha": "b" * 40}}
 
     def test_combines_both_sources_and_preserves_untrusted_text_as_data(self):
@@ -325,6 +328,96 @@ class TestSharedMaterials(unittest.TestCase):
                             source_prompt(self.pull, [], "", "local rules")
                     target.write_text((ROOT / name).read_text())
 
+    def test_repository_identity_and_missing_sources_fail_closed(self):
+        for name, repo_id in (("go-ci", "1466483276"), ("go-ci", ""), ("unknown", "1436974551"),
+                              ("../go-ci", "1436974551"), ("agent-tooling", "1436974551")):
+            with self.subTest(name=name, repo_id=repo_id), patch.dict(os.environ, {
+                "GITHUB_REPOSITORY": f"fin-assist/{name}", "GITHUB_REPOSITORY_ID": repo_id,
+            }), self.assertRaises(ValueError):
+                source_prompt(self.pull, [], "", "Base rules")
+
+        with tempfile.TemporaryDirectory() as directory, patch("codex_cli_review.ROOT", Path(directory)):
+            for name in ("rules/AGENTS.md", "prompts/review.md", "rules/repositories/go-ci.md", "rules/shared.md"):
+                target = Path(directory) / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if name.startswith(("rules/repositories/", "rules/shared")):
+                    with self.assertRaisesRegex(ValueError, name):
+                        source_prompt(self.pull, [], "", "Base rules")
+                target.write_bytes((ROOT / name).read_bytes())
+            with self.assertRaisesRegex(ValueError, "Invalid shared rule link"):
+                target.write_text("# Unrelated\n\nOnly rule")
+                source_prompt(self.pull, [], "", "Base rules")
+            target.unlink()
+            target.symlink_to(ROOT / "rules/shared.md")
+            with self.assertRaisesRegex(ValueError, "indirect"):
+                source_prompt(self.pull, [], "", "Base rules")
+
+    def test_deduplication_respects_heading_scope_and_keeps_examples(self):
+        from codex_cli_review import additional_rules
+        example = "```text\n# Example\n\nRead the change.\n```"
+        base = "## Development\n### Tests\nVerify rollback.\n\n## Code Review Rules\nKeep this.\n"
+        extra = additional_rules(base + "\n### Tests\nVerify rollback.\n\n" + example, base)
+        self.assertIn("## Code Review Rules\n\n### Tests\n\nVerify rollback.", extra)
+        self.assertIn(example, extra)
+        self.assertNotIn("Keep this.", extra)
+        for text in (example, "## Code Review Rules\n\n## Other\nCheck.", base + "\n## Code Review Rules\nCheck."):
+            with self.assertRaisesRegex(ValueError, "Code Review Rules"):
+                additional_rules(text, base)
+
+    def test_self_review_uses_own_instructions_and_preserves_base(self):
+        with patch.dict(os.environ, {
+            "GITHUB_REPOSITORY": "fin-assist/agent-tooling", "GITHUB_REPOSITORY_ID": "1493981490",
+        }):
+            base = (ROOT / "AGENTS.md").read_text()
+            prompt = source_prompt(self.pull, [], "", base)
+            self.assertIn(base, prompt)
+            self.assertNotIn("Additional central repository rules", prompt)
+            self.assertNotIn("Go CI", prompt)
+
+    def test_updates_and_rollback_preserve_base_and_isolate_repositories(self):
+        from codex_cli_review import LOCAL_SECTION, repository_rules
+
+        callers = {"go-ci": "1436974551", "plainfin-cli": "1466483276"}
+        bases = {}
+
+        def prompts():
+            result = {}
+            for name, repo_id in callers.items():
+                with patch.dict(os.environ, {
+                    "GITHUB_REPOSITORY": f"fin-assist/{name}", "GITHUB_REPOSITORY_ID": repo_id,
+                }):
+                    if name not in bases:
+                        bases[name] = repository_rules().replace(LOCAL_SECTION, "Base only\n")
+                    result[name] = source_prompt(self.pull, [], "", bases[name])
+                    self.assertIn(bases[name], result[name])
+                    self.assertNotIn(LOCAL_SECTION, result[name])
+            return result
+
+        original = prompts()
+        for prompt in original.values():
+            self.assertNotIn("Additional central repository rules", prompt)
+        with tempfile.TemporaryDirectory() as directory, patch("codex_cli_review.ROOT", Path(directory)):
+            for name in ("rules/AGENTS.md", "prompts/review.md", "rules/shared.md",
+                         "rules/repositories/go-ci.md", "rules/repositories/plainfin-cli.md"):
+                path = Path(directory) / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes((ROOT / name).read_bytes())
+            for name, anchor, affected in (
+                ("rules/shared.md", "# Review skill selection", {"go-ci"}),
+                ("rules/repositories/plainfin-cli.md", "## Code Review Rules", {"plainfin-cli"}),
+                ("prompts/review.md", "Shared rules", set(callers)),
+            ):
+                target = Path(directory) / name
+                before = target.read_text()
+                target.write_text(before.replace(anchor, anchor + "\n\nExtra constraint", 1))
+                updated = prompts()
+                self.assertEqual({key for key in callers if updated[key] != original[key]}, affected)
+                for key in affected:
+                    self.assertEqual(updated[key].count("Extra constraint"), 1)
+                    self.assertEqual(updated[key].count("Base only"), 1)
+                target.write_text(before)
+                self.assertEqual(prompts(), original)
+
     def test_missing_or_unresolved_shared_sha_is_rejected(self):
         from codex_cli_review import shared_sha
         for revision in ("", "main", "abc", "g" * 40):
@@ -334,7 +427,10 @@ class TestSharedMaterials(unittest.TestCase):
 
 class TestReview(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch.dict(os.environ, {"SHARED_SHA": SHARED, "GITHUB_REPOSITORY": REPOSITORY}))
+        self.enterContext(patch.dict(os.environ, {
+            "SHARED_SHA": SHARED, "GITHUB_REPOSITORY": "fin-assist/go-ci",
+            "GITHUB_REPOSITORY_ID": str(REPOSITORY_ID),
+        }))
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.output = Path(directory.name) / "evidence.json"

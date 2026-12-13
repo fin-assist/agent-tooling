@@ -38,6 +38,10 @@ SEVERITIES = ("P0", "P1", "P2", "P3")
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 SHA = re.compile(r"[a-f0-9]{40}")
 
+RULE_SOURCE = re.compile(r"<!-- GitHub repository ([1-9][0-9]*) at [0-9a-f]{40} -->\n")
+RULE_LINK = re.compile(r"(?m)^\[([^\]\n]+)\]\(\.\./shared\.md#([a-z0-9-]+)\)\n")
+LOCAL_SECTION = "<!-- local-only -->\n"
+
 FINDING_PROPERTIES = {
     "path": {"type": "string"},
     "line": {"type": "integer"},
@@ -242,12 +246,110 @@ def shared_sha():
 
 def required_text(path):
     try:
-        text = (ROOT / path).read_text(encoding="utf-8").strip()
+        source = ROOT.resolve() / path
+        if source.resolve() != source or not source.is_file():
+            raise ValueError(f"Missing or indirect shared source: {path}")
+        text = source.read_text(encoding="utf-8").strip()
     except (OSError, UnicodeError) as error:
         raise ValueError(f"Cannot read {path} in the shared action.") from error
     if not text:
         raise ValueError(f"Empty shared source: {path}")
     return text
+
+
+def rule_sections(text):
+    """The level-one headings name the sections. All lower headings belong to the rules."""
+    result = {}
+    if not text.startswith("# ") or "shared.md" in text:
+        raise ValueError("Expected standalone shared rules")
+    for block in re.split(r"(?m)^# ", text)[1:]:
+        title, _, body = block.partition("\n\n")
+        key = title.lower().replace(" ", "-")
+        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", key) or key in result or not body.strip():
+            raise ValueError(f"Invalid, empty or duplicate section {title!r}")
+        result[key] = body.rstrip("\n") + "\n"
+    return result
+
+
+def assemble_rules(page, shared):
+    seen = set()
+
+    def include(match):
+        title, key = match.groups()
+        if key in seen or key not in shared or title.lower().replace(" ", "-") != key:
+            raise ValueError(f"Invalid shared rule link {key!r}")
+        seen.add(key)
+        return shared[key]
+
+    result = RULE_LINK.sub(include, page)
+    if "shared.md" in result or result.splitlines(keepends=True).count(LOCAL_SECTION) != 1:
+        raise ValueError("Unresolved rule link or missing/duplicate local section")
+    return result
+
+
+def repository_rules():
+    """Only the verified GitHub identity and the action's own revision select policy."""
+    repo_id = os.environ.get("GITHUB_REPOSITORY_ID")
+    if repository() == "fin-assist/agent-tooling" and repo_id == "1493981490":
+        return required_text("AGENTS.md")
+
+    match = re.fullmatch(r"fin-assist/([a-z0-9-]+)", repository())
+    if not match:
+        raise ValueError("Invalid repository for central rules.")
+    path = f"rules/repositories/{match[1]}.md"
+    page = required_text(path) + "\n"
+    source = RULE_SOURCE.match(page)
+    if not source or source[1] != repo_id:
+        raise ValueError(f"Missing or mismatched repository ID in {path}.")
+    shared = rule_sections(required_text("rules/shared.md"))
+    return assemble_rules(page[source.end():], shared)
+
+
+def instruction_sections(text):
+    """Keep the heading hierarchy and ignore heading-like lines inside examples."""
+    headings, lines, fence = {}, [], None
+    for line in text.splitlines():
+        if fence:
+            if line.strip() == fence:
+                fence = None
+        elif line.lstrip().startswith(("```", "~~~")):
+            fence = line.lstrip()[:3]
+        elif match := re.match(r"^(#{1,6}) ", line):
+            yield tuple(headings.values()), "\n".join(lines)
+            level = len(match[1])
+            headings = {depth: title for depth, title in headings.items() if depth < level}
+            headings[level] = line
+            lines = []
+            continue
+        lines.append(line)
+    yield tuple(headings.values()), "\n".join(lines)
+
+
+def additional_rules(central, base):
+    """Retain the complete base and add only missing blocks under the same headings."""
+    existing = {path: "\n" + body + "\n" for path, body in instruction_sections(base)}
+    additions = []
+    review_sections = 0
+    has_review_rules = False
+    for path, body in instruction_sections(central):
+        if path and path[-1] == "## Code Review Rules":
+            review_sections += 1
+        if "## Code Review Rules" in path and body.replace(LOCAL_SECTION.strip(), "").strip():
+            has_review_rules = True
+        original = existing.get(path, "")
+        missing = []
+        # The local-only block is already in the base. Keep fenced examples intact.
+        for part in (body + "\n").split(LOCAL_SECTION):
+            blocks = [part] if "```" in part or "~~~" in part else part.split("\n\n")
+            for block in blocks:
+                text = block.strip("\n")
+                if text.strip() and "\n" + text + "\n" not in original:
+                    missing.append(text)
+        if missing:
+            additions.append("\n\n".join([*path, *missing]))
+    if review_sections != 1 or not has_review_rules:
+        raise ValueError("Missing, empty or duplicate central Code Review Rules.")
+    return "\n\n".join(additions)
 
 
 def source_prompt(pull, files, focus, rules):
@@ -266,6 +368,9 @@ def source_prompt(pull, files, focus, rules):
     names = {name for _, name, _, _ in Formatter().parse(template) if name is not None}
     if names != fields.keys():
         raise ValueError("Missing or unexpected fields in prompts/review.md.")
+    extra = additional_rules(repository_rules(), rules)
+    if extra:
+        fields["shared_rules"] += "\n\nAdditional central repository rules\n" + extra
     return template.format_map(fields) + "\n"
 
 
