@@ -39,7 +39,7 @@ HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 SHA = re.compile(r"[a-f0-9]{40}")
 
 RULE_SOURCE = re.compile(r"<!-- GitHub repository ([1-9][0-9]*) at [0-9a-f]{40} -->\n")
-RULE_LINK = re.compile(r"(?m)^\[([^\]\n]+)\]\(\.\./shared\.md#([a-z0-9-]+)\)[ \t]*\n")
+RULE_LINK = re.compile(r"(?m)^ {0,3}\[([^\]\n]+)\]\(\.\./shared\.md#([a-z0-9-]+)\)[ \t]*\n")
 LIST_ITEM = re.compile(r"^[ \t]*(?:[-+*]|[0-9]{1,9}[.)])(?:[ \t]+|$)")
 LOCAL_SECTION = "<!-- local-only -->\n"
 
@@ -428,9 +428,12 @@ def contextual_blocks(blocks):
                 parent = items[-1][1]
                 examples[parent] = sha256(examples[parent] + text.encode()).digest()
         else:
-            owners[i] = ()
+            owners[i] = lead if example else ()
             if not example:
                 lead = ((i, 1, b""),)
+            elif lead:
+                parent, offset, context = lead[0]
+                lead = ((parent, offset, sha256(context + text.encode()).digest()),)
 
     complete = {i: (blocks[i][0], "\n\n".join(blocks[j][1] for j in indices))
                 for i, indices in parts.items()}
