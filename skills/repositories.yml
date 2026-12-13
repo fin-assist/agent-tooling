@@ -1,0 +1,90 @@
+# GitHub repository ID (string). Inventory only. See repositories.md before use.
+groups:
+  base: [ai-qa-review, cicd-security, code-review-and-quality, github-actions-validator, qa-project-context,
+    security-and-hardening]
+  go: [go-language-engineering, go-project-and-api-design, go-security-hardening, go-testing-and-verification,
+    review-go-engineering-change]
+repositories:
+  '1418924994':
+    groups: [base, go]
+    include: [api-and-interface-design, senior-architect]
+  '1424426113':
+    groups: [base, go]
+    include: [api-and-interface-design, connection-pooling, database-performance-triage, database-testing,
+      database-transactions, design-postgres-tables, go-service-boundaries, observability-and-instrumentation,
+      postgres-database-migration, postgres-indexing, postgres-query-tuning, senior-architect]
+  '1424429483':
+    groups: [base, go]
+    include: [api-and-interface-design, go-service-boundaries, observability-and-instrumentation,
+      senior-architect]
+  '1424430396':
+    groups: [base, go]
+    include: [api-and-interface-design, connection-pooling, database-performance-triage, database-testing,
+      database-transactions, design-postgres-tables, go-service-boundaries, idempotency-keys, observability-and-instrumentation,
+      outbox-pattern, postgres-database-migration, postgres-indexing, postgres-query-tuning, senior-architect]
+  '1424430715':
+    groups: [base, go]
+    include: [api-and-interface-design, connection-pooling, data-backfills, database-performance-triage,
+      database-testing, database-transactions, design-postgres-tables, go-service-boundaries, idempotency-keys,
+      observability-and-instrumentation, outbox-pattern, postgres-database-migration, postgres-indexing,
+      postgres-jsonb, postgres-partitioning, postgres-query-tuning, senior-architect]
+  '1424431053':
+    groups: [base, go]
+    include: [api-and-interface-design, connection-pooling, database-performance-triage, database-testing,
+      database-transactions, design-postgres-tables, go-service-boundaries, observability-and-instrumentation,
+      postgres-database-migration, postgres-indexing, postgres-jsonb, postgres-query-tuning, senior-architect]
+  '1424431954':
+    groups: [base, go]
+    include: [ai-system-testing, api-and-interface-design, connection-pooling, database-performance-triage,
+      database-testing, database-transactions, design-postgres-tables, go-service-boundaries, idempotency-keys,
+      observability-and-instrumentation, postgres-database-migration, postgres-indexing, postgres-jsonb,
+      postgres-query-tuning, prompt-injection, senior-architect]
+  '1424449025':
+    groups: [base, go]
+    include: [database-testing, database-transactions, design-postgres-tables, idempotency-keys, postgres-database-migration,
+      postgres-indexing, postgres-query-tuning]
+  '1424449382':
+    groups: [base, go]
+    include: [database-testing, database-transactions, design-postgres-tables, outbox-pattern, postgres-database-migration,
+      postgres-indexing, postgres-query-tuning]
+  '1424449764':
+    groups: [base, go]
+    include: [database-testing, database-transactions, design-postgres-tables, outbox-pattern, postgres-database-migration,
+      postgres-indexing, postgres-query-tuning]
+  '1424616665':
+    groups: [base, go]
+    include: []
+  '1424617150':
+    groups: [base, go]
+    include: [go-service-boundaries]
+  '1428794655':
+    groups: [base]
+    include: [cicd-pipelines, connection-pooling, database-observability, kubernetes-skill, observability,
+      postgres-backup-restore, release-readiness, runbook-generator, terraform-test, terraform-validator,
+      yandex-cloud-cli]
+  '1432141734':
+    groups: [base, go]
+    include: [connection-pooling, database-testing, database-transactions]
+  '1432967615':
+    groups: [base, go]
+    include: [go-service-boundaries]
+  '1432968201':
+    groups: [base, go]
+    include: [database-testing, database-transactions, postgres-database-migration]
+  '1432968515':
+    groups: [base, go]
+    include: []
+  '1436974551':
+    groups: [base]
+    include: [cicd-pipelines]
+  '1466483276':
+    groups: [base, go]
+    include: []
+  '1472981693':
+    groups: [base, go]
+    include: []
+  '1475521493':
+    groups: []
+    include: [cicd-security, github-actions-validator, go-project-and-api-design, go-security-hardening,
+      go-service-boundaries, go-testing-and-verification, observability-and-instrumentation, review-go-engineering-change]
+    variants: {github-actions-validator: plainfin-read-only}

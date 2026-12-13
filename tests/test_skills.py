@@ -16,6 +16,26 @@ class TestSnapshot(unittest.TestCase):
         self.assertTrue(not SKILLS.is_symlink() and SKILLS.is_dir())
         self.assertTrue(not manifest.is_symlink() and manifest.is_file())
         self.manifest = json.loads(manifest.read_text(encoding="utf-8"))
+        go = self.manifest["go"]
+        self.assertCountEqual(go["licenses"], ["licenses/go-Apache-2.0.txt", "licenses/go-THIRD_PARTY_NOTICES.md"])
+        self.assertEqual(
+            {path: self.manifest["files_sha256"][path] for path in go["licenses"]},
+            {
+                "licenses/go-Apache-2.0.txt": "cfcbcc1445506ef418c51e5c5a412deee7c088ce3d878a380c8a289393392b5e",
+                "licenses/go-THIRD_PARTY_NOTICES.md": "b623569fa1faab204b26f003fa3895945fd6da06018d12ae420dae5248106cda",
+            },
+        )
+        # Pin the original guides and references independently of the manifest.
+        files = {p: h for p, h in self.manifest["files_sha256"].items()
+                 if p.startswith(("vendor/go-", "vendor/review-go-")) and p.endswith(".md")}
+        digest = sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
+        self.assertEqual(digest, "8689b0542320d4826cba5b6e8cdab0d9b88c527c7c35a6bac23b47047a158f57")
+        self.assertEqual(sum(s.get("source") == "go" for s in self.manifest["skills"].values()), 6)
+        for name, skill in self.manifest["skills"].items():
+            if name.startswith(("go-", "review-go-")):
+                self.assertEqual(skill["source"], "go")
+                self.assertFalse(skill.keys() & go.keys())
+                skill.update(go)
         self.files = {}
         for folder in ("vendor", "licenses"):
             root = SKILLS / folder
