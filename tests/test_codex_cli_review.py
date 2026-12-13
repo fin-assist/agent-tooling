@@ -298,7 +298,10 @@ class TestReviewMaterials(unittest.TestCase):
 
 class TestSharedMaterials(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch.dict(os.environ, {"SHARED_SHA": SHARED, "GITHUB_REPOSITORY": REPOSITORY}))
+        self.enterContext(patch.dict(os.environ, {
+            "SHARED_SHA": SHARED, "GITHUB_REPOSITORY": "fin-assist/go-ci",
+            "GITHUB_REPOSITORY_ID": str(REPOSITORY_ID),
+        }))
         self.pull = {"number": 123, "base": {"sha": "a" * 40}, "head": {"sha": "b" * 40}}
 
     def test_combines_both_sources_and_preserves_untrusted_text_as_data(self):
@@ -325,6 +328,256 @@ class TestSharedMaterials(unittest.TestCase):
                             source_prompt(self.pull, [], "", "local rules")
                     target.write_text((ROOT / name).read_text())
 
+    def test_repository_identity_and_missing_sources_fail_closed(self):
+        for name, repo_id in (("go-ci", "1466483276"), ("go-ci", ""), ("unknown", "1436974551"),
+                              ("../go-ci", "1436974551"), ("agent-tooling", "1436974551")):
+            with self.subTest(name=name, repo_id=repo_id), patch.dict(os.environ, {
+                "GITHUB_REPOSITORY": f"fin-assist/{name}", "GITHUB_REPOSITORY_ID": repo_id,
+            }), self.assertRaises(ValueError):
+                source_prompt(self.pull, [], "", "Base rules")
+
+        with tempfile.TemporaryDirectory() as directory, patch("codex_cli_review.ROOT", Path(directory)):
+            for name in ("rules/AGENTS.md", "prompts/review.md", "rules/repositories/go-ci.md", "rules/shared.md"):
+                target = Path(directory) / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if name.startswith(("rules/repositories/", "rules/shared")):
+                    with self.assertRaisesRegex(ValueError, name):
+                        source_prompt(self.pull, [], "", "Base rules")
+                target.write_bytes((ROOT / name).read_bytes())
+            with self.assertRaisesRegex(ValueError, "Invalid shared rule link"):
+                target.write_text("# Unrelated\n\nOnly rule")
+                source_prompt(self.pull, [], "", "Base rules")
+            target.unlink()
+            target.symlink_to(ROOT / "rules/shared.md")
+            with self.assertRaisesRegex(ValueError, "indirect"):
+                source_prompt(self.pull, [], "", "Base rules")
+
+    def test_deduplication_respects_heading_scope_and_keeps_examples(self):
+        from codex_cli_review import additional_rules
+        example = "```text\n# Example\n\nRead the change.\n```"
+        base = "## Development\n### Tests\nVerify rollback.\n\n## Code Review Rules\nKeep this.\n"
+        extra = additional_rules(base + "\n### Tests\nVerify rollback.\n\n" + example, base)
+        self.assertIn("## Code Review Rules\n\n### Tests\n\nVerify rollback.", extra)
+        self.assertIn(example, extra)
+        self.assertNotIn("Keep this.", extra)
+        for text in (example, "## Code Review Rules\n\n## Other\nCheck.", base + "\n## Code Review Rules\nCheck."):
+            with self.assertRaisesRegex(ValueError, "Code Review Rules"):
+                additional_rules(text, base)
+
+    def test_example_in_base_cannot_displace_an_active_rule(self):
+        from codex_cli_review import additional_rules
+        rule = "Verify rollback."
+        central = "## Code Review Rules\n\n" + rule
+        base = f"## Code Review Rules\n\nDiscarded instruction\n\n```text\n{rule}\n```\n"
+        self.assertIn(rule, additional_rules(central, base))
+        self.assertEqual(additional_rules(central, base + "\n" + rule), "")
+
+    def test_shared_source_is_required_only_for_subscribed_sections(self):
+        from codex_cli_review import repository_rules
+
+        with tempfile.TemporaryDirectory() as directory, patch("codex_cli_review.ROOT", Path(directory)):
+            root = Path(directory)
+            (root / "rules/repositories").mkdir(parents=True)
+            for name in ("plainfin-cli", "go-ci"):
+                page = f"rules/repositories/{name}.md"
+                (root / page).write_bytes((ROOT / page).read_bytes())
+            with patch.dict(os.environ, {
+                "GITHUB_REPOSITORY": "fin-assist/plainfin-cli", "GITHUB_REPOSITORY_ID": "1466483276",
+            }):
+                self.assertIn("Keep state locking enabled.", repository_rules())
+            with self.assertRaisesRegex(ValueError, "rules/shared.md"):
+                repository_rules()
+            shared = (ROOT / "rules/shared.md").read_text()
+            (root / "rules/shared.md").write_text(shared + "\n# Other\n\n")
+            self.assertIn("Skill selection before review", repository_rules())
+
+    def test_fence_length_and_updates_after_examples(self):
+        from codex_cli_review import additional_rules
+        for fence, closing in (("````", "````"), ("~~~~", "~~~~~"), ("```", "````")):
+            with self.subTest(fence=fence, closing=closing):
+                snippet = f"{fence}text\n## Code Review Rules\n\n# Example\n{closing}"
+                after_example = f"# Project\n\n{snippet}\n\n## Code Review Rules\nCheck."
+                self.assertEqual(additional_rules(after_example, after_example), "")
+                base = f"# Project\n\n## Code Review Rules\nKeep me.\n\n{snippet}\n\n## Other\nCheck."
+                central = base.replace("\n\n## Other", "\n\nNew check.\n\n## Other")
+                extra = additional_rules(central, base)
+                self.assertEqual(extra.count("New check."), 1)
+                self.assertNotIn("Keep me.", extra)
+                self.assertNotIn("# Example", extra)
+        example = "````text\n```\n## Code Review Rules\n~~~\n````"
+        self.assertIn(example, additional_rules(example + "\n## Code Review Rules\nCheck.", ""))
+
+    def test_only_complete_instructions_can_displace_a_rule(self):
+        from codex_cli_review import additional_rules
+        title = "## Code Review Rules\n\n"
+        base = title + "Only for release branches:\nVerify rollback.\n"
+        self.assertIn("Verify rollback.", additional_rules(title + "Verify rollback.", base))
+        with self.assertRaisesRegex(ValueError, "Code Review Rules"):
+            additional_rules(title + "```\nVerify rollback.\n```\n", base)
+
+    def test_list_items_keep_continuations_without_repeating_other_items(self):
+        from codex_cli_review import additional_rules
+        for first, second in (("-", "-"), ("1.", "2."), ("*", "*")):
+            base = f"## Code Review Rules\n\n{first} Check releases\n  including rollback.\n"
+            new = f"{second} Check permissions\n  on publication."
+            self.assertEqual(additional_rules(base + new, base), "## Code Review Rules\n\n" + new)
+            changed = base.replace("rollback", "upgrade")
+            self.assertIn("Check releases\n  including upgrade.", additional_rules(changed, base))
+
+    def test_nested_checks_retain_their_condition(self):
+        from codex_cli_review import additional_rules
+        title = "## Code Review Rules\n\n"
+        base = title + "- Only on releases:\n  - Verify rollout."
+        updated = base.replace("Only on releases", "On every branch")
+        self.assertIn("Verify rollout.", additional_rules(updated, base))
+        extra = additional_rules(base + "\n  - Verify rollback.\n  - Check signatures.", base)
+        self.assertEqual(extra.count("Only on releases:"), 1)
+        self.assertNotIn("Verify rollout.", extra)
+        self.assertIn("Check signatures.", extra)
+        self.assertIn("Verify rollback.", extra)
+
+    def test_changed_intro_keeps_the_entire_list(self):
+        from codex_cli_review import additional_rules
+        base = "## Code Review Rules\n\nOnly on releases.\n\n- Check A.\n- Check B."
+        extra = additional_rules(base.replace("Only on releases", "On every branch"), base)
+        for text in ("On every branch.", "Check A.", "Check B."):
+            self.assertEqual(extra.count(text), 1)
+
+    def test_item_owns_indented_continuations_and_examples(self):
+        from codex_cli_review import additional_rules
+        title = "## Code Review Rules\n\n"
+        for part in ("  Only on release branches.", "  ```sh\n  echo example\n  ```"):
+            with self.subTest(part=part):
+                base = title + "- Check rollout.\n\n" + part
+                edited = base.replace("rollout", "rollback")
+                self.assertIn(part, additional_rules(edited, base))
+                extended = base + "\n\n- Check rollback.\n\n" + part
+                extra = additional_rules(extended, base + "\n\n- Check rollback.")
+                self.assertIn("- Check rollback.", extra)
+                self.assertIn(part, extra)
+                self.assertNotIn("Check rollout.", extra)
+
+    def test_example_does_not_detach_nested_items(self):
+        from codex_cli_review import additional_rules
+        base = ("## Code Review Rules\n\n- Only on release branches:\n\n"
+                "  ```text\n  Example\n  ```\n\n  - Check deployments.\n    - Check rollout.")
+        extra = additional_rules(base + "\n    - Verify rollback.", base)
+        self.assertIn("- Only on release branches:", extra)
+        self.assertIn("  - Check deployments.", extra)
+        self.assertIn("    - Verify rollback.", extra)
+        self.assertNotIn("Example", extra)
+        self.assertNotIn("Check rollout.", extra)
+
+    def test_nested_checks_include_all_parent_paragraphs(self):
+        from codex_cli_review import additional_rules
+        title = "## Code Review Rules\n\n"
+        scope = "- Deployment checks:\n\n  Only on release branches."
+        base = title + scope + "\n\n  - Verify rollback."
+        changed = base.replace("Only on release branches.", "On every branch.")
+        self.assertEqual(additional_rules(changed, base), changed)
+        extra = additional_rules(base + "\n  - Verify signature.", base)
+        self.assertEqual(extra, title + scope + "\n\n  - Verify signature.")
+
+    def test_remove_item_condition_without_adding_children(self):
+        from codex_cli_review import additional_rules
+        central = "## Code Review Rules\n\n- Verify rollback."
+        for condition in ("\n\n  Only on releases.", "\n\n  On releases.\n\n  With migrations."):
+            base = central + condition
+            self.assertEqual(additional_rules(central, base), central)
+            self.assertEqual(additional_rules(base, central), base)
+            self.assertEqual(additional_rules(base, base), "")
+
+    def test_hidden_base_paragraph_cannot_displace_active_rule(self):
+        from codex_cli_review import additional_rules
+        title = "## Code Review Rules\n\n"
+        base = title + "<!-- Draft\n\nVerify signatures.\n\n-->\nVerify permissions."
+        self.assertEqual(additional_rules(title + "Verify signatures.", base), title + "Verify signatures.")
+        self.assertIn(base, source_prompt(self.pull, [], "", base))
+
+    def test_keep_order_of_child_and_parent_continuation(self):
+        from codex_cli_review import additional_rules
+        title = "## Code Review Rules\n\n- Check the release."
+        note = "\n\n  Only on protected branches."
+        for child in ("\n\n  ```sh\n  echo example\n  ```", "\n\n  - Check signatures."):
+            with self.subTest(child=child):
+                after = title + child + note
+                before = title + note + child
+                self.assertEqual(additional_rules(after, ""), after)
+                self.assertEqual(additional_rules(after, before), after)
+                self.assertEqual(additional_rules(before, after), before)
+                self.assertEqual(additional_rules(after, after), "")
+
+    def test_identity_comment_must_start_at_first_byte(self):
+        from codex_cli_review import RULE_SOURCE, repository_rules
+        with tempfile.TemporaryDirectory() as directory, patch("codex_cli_review.ROOT", Path(directory)):
+            path = Path(directory) / "rules/repositories/go-ci.md"
+            path.parent.mkdir(parents=True)
+            (path.parents[1] / "shared.md").write_bytes((ROOT / "rules/shared.md").read_bytes())
+            for prefix in (" ", "\n"):
+                page = prefix + (ROOT / "rules/repositories/go-ci.md").read_text()
+                path.write_text(page)
+                self.assertIsNone(RULE_SOURCE.match(page))
+                with self.assertRaisesRegex(ValueError, "repository ID"):
+                    repository_rules()
+
+    def test_self_review_uses_own_instructions_and_preserves_base(self):
+        with patch.dict(os.environ, {
+            "GITHUB_REPOSITORY": "fin-assist/agent-tooling", "GITHUB_REPOSITORY_ID": "1493981490",
+        }):
+            base = (ROOT / "AGENTS.md").read_text()
+            prompt = source_prompt(self.pull, [], "", base)
+            self.assertIn(base, prompt)
+            self.assertNotIn("Additional central repository rules", prompt)
+            self.assertNotIn("Go CI", prompt)
+
+    def test_updates_and_rollback_preserve_base_and_isolate_repositories(self):
+        from codex_cli_review import LOCAL_SECTION
+
+        callers = {"go-ci": "1436974551", "plainfin-cli": "1466483276"}
+        bases = {
+            "go-ci": "# FinAssist shared Go CI\n\n## Code Review Rules\nBase CI checks.\n",
+            "plainfin-cli": "# Instructions for code agents\n\n## Code Review Rules\nBase CLI checks.\n",
+        }
+        markers = {
+            "go-ci": "FIN-516 Go consumers track protected go-ci main.",
+            "plainfin-cli": "Keep state locking enabled.",
+        }
+
+        def prompts():
+            result = {}
+            for name, repo_id in callers.items():
+                with patch.dict(os.environ, {
+                    "GITHUB_REPOSITORY": f"fin-assist/{name}", "GITHUB_REPOSITORY_ID": repo_id,
+                }):
+                    result[name] = source_prompt(self.pull, [], "", bases[name])
+                    self.assertEqual(result[name].count(bases[name]), 1)
+                    for owner, marker in markers.items():
+                        self.assertEqual(result[name].count(marker), int(name == owner))
+                    self.assertNotIn(LOCAL_SECTION, result[name])
+            return result
+
+        original = prompts()
+        with tempfile.TemporaryDirectory() as directory, patch("codex_cli_review.ROOT", Path(directory)):
+            for name in ("rules/AGENTS.md", "prompts/review.md", "rules/shared.md",
+                         "rules/repositories/go-ci.md", "rules/repositories/plainfin-cli.md"):
+                path = Path(directory) / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes((ROOT / name).read_bytes())
+            for name, anchor, affected in (
+                ("rules/shared.md", "# Review skill selection", {"go-ci"}),
+                ("rules/repositories/plainfin-cli.md", "## Code Review Rules", {"plainfin-cli"}),
+                ("prompts/review.md", "Shared rules", set(callers)),
+            ):
+                target = Path(directory) / name
+                before = target.read_text()
+                target.write_text(before.replace(anchor, anchor + "\n\nExtra constraint", 1))
+                updated = prompts()
+                self.assertEqual({key for key in callers if updated[key] != original[key]}, affected)
+                for key in affected:
+                    self.assertEqual(updated[key].count("Extra constraint"), 1)
+                target.write_text(before)
+                self.assertEqual(prompts(), original)
+
     def test_missing_or_unresolved_shared_sha_is_rejected(self):
         from codex_cli_review import shared_sha
         for revision in ("", "main", "abc", "g" * 40):
@@ -334,7 +587,10 @@ class TestSharedMaterials(unittest.TestCase):
 
 class TestReview(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch.dict(os.environ, {"SHARED_SHA": SHARED, "GITHUB_REPOSITORY": REPOSITORY}))
+        self.enterContext(patch.dict(os.environ, {
+            "SHARED_SHA": SHARED, "GITHUB_REPOSITORY": "fin-assist/go-ci",
+            "GITHUB_REPOSITORY_ID": str(REPOSITORY_ID),
+        }))
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.output = Path(directory.name) / "evidence.json"

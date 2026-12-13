@@ -8,6 +8,7 @@ import re
 from string import Formatter
 import subprocess
 import sys
+from textwrap import indent
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -37,6 +38,11 @@ MAX_OUTPUT_BYTES = 32_000
 SEVERITIES = ("P0", "P1", "P2", "P3")
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 SHA = re.compile(r"[a-f0-9]{40}")
+
+RULE_SOURCE = re.compile(r"<!-- GitHub repository ([1-9][0-9]*) at [0-9a-f]{40} -->\n")
+RULE_LINK = re.compile(r"(?m)^ {0,3}\[([^\]\n]+)\]\(\.\./shared\.md#([a-z0-9-]+)\)[ \t]*\n")
+LIST_ITEM = re.compile(r"^[ \t]*(?:[-+*]|[0-9]{1,9}[.)])(?:[ \t]+|$)")
+LOCAL_SECTION = "<!-- local-only -->\n"
 
 FINDING_PROPERTIES = {
     "path": {"type": "string"},
@@ -210,7 +216,7 @@ def review_context(pull):
     base_sha = pull["base"]["sha"]
     base = revision_texts(base_sha, [RULES_PATH, RELEASE_RULES_PATH])
     rules = base.get(RULES_PATH, "")
-    if not re.search(r"^## Code Review Rules[ \t]*$", rules, re.MULTILINE):
+    if not has_review_instructions(instruction_sections(rules)):
         raise ValueError("The PR base has no readable Code Review Rules in AGENTS.md.")
     if release_rules := base.get(RELEASE_RULES_PATH):
         rules += f"\n\n# {RELEASE_RULES_PATH}\n{release_rules}"
@@ -242,18 +248,249 @@ def shared_sha():
 
 def required_text(path):
     try:
-        text = (ROOT / path).read_text(encoding="utf-8").strip()
+        source = ROOT.resolve() / path
+        if source.resolve() != source or not source.is_file():
+            raise ValueError(f"Missing or indirect shared source: {path}")
+        text = source.read_text(encoding="utf-8").rstrip("\n")
     except (OSError, UnicodeError) as error:
         raise ValueError(f"Cannot read {path} in the shared action.") from error
-    if not text:
+    if not text.strip():
         raise ValueError(f"Empty shared source: {path}")
     return text
 
 
+def markdown_parts(text):
+    """Read visible lines and fenced examples without changing the original PR base."""
+    lines = iter(text.replace("\r\n", "\n").replace("\r", "\n").splitlines(keepends=True))
+    hidden = False
+    for line in lines:
+        if not hidden and line == LOCAL_SECTION:
+            yield False, line
+            continue
+        opening = None if hidden else re.match(r" {0,3}(`{3,}|~{3,})(.*)", line)
+        if not opening or (opening[1][0] == "`" and "`" in opening[2]):
+            if hidden or "<!--" in line:
+                # A commented-out subscription must not load a shared section.
+                visible = []
+                for token in re.split(r"(`+[^`\n]*`+)", line):
+                    if token.startswith("`") and not hidden:
+                        visible.append(token)
+                        continue
+                    while token:
+                        if hidden:
+                            _, end, token = token.partition("-->")
+                            hidden = not end
+                        else:
+                            before, start, token = token.partition("<!--")
+                            visible.append(before)
+                            hidden = bool(start)
+                line = "".join(visible)
+            if line:
+                yield False, line
+            continue
+        marker = opening[1]
+        closing = re.compile(r" {0,3}" + marker + marker[0] + r"*[ \t]*\n?")
+        example = [line]
+        for line in lines:
+            example.append(line)
+            if closing.fullmatch(line):
+                break
+        yield True, "".join(example)
+
+
+def rule_sections(text, selected=None):
+    """Validate all sections for CI, or just the ones selected by a caller."""
+    if not text.startswith("# "):
+        raise ValueError("Expected standalone shared rules")
+    result = {}
+    sections = []
+    for example, part in markdown_parts(text):
+        if not example and part.startswith("# "):
+            lines = []
+            sections.append((part[2:].rstrip("\n"), lines))
+        else:
+            lines.append((example, part))
+    for title, lines in sections:
+        key = title.lower().replace(" ", "-")
+        if selected is not None and key not in selected:
+            continue
+        body = "".join(line for _, line in lines).rstrip("\n")
+        if (not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", key) or key in result
+                or not body.startswith("\n") or not body.strip()
+                or any(not code and "shared.md" in line for code, line in lines)):
+            raise ValueError(f"Invalid, empty or duplicate section {title!r}")
+        result[key] = body[1:] + "\n"
+    return result
+
+
+def rule_links(page):
+    return [match[2] for code, line in markdown_parts(page)
+            if not code and (match := RULE_LINK.fullmatch(line))]
+
+
+def assemble_rules(page, shared):
+    seen = set()
+    parts = []
+    list_indent = None
+    for example, part in markdown_parts(page):
+        # Only a surrounding list gives a standalone link's indentation meaning.
+        if part.strip():
+            first = part.partition("\n")[0].expandtabs(4)
+            if list_indent is None or len(first) - len(first.lstrip(" ")) < list_indent:
+                item = None if example else LIST_ITEM.match(first)
+                list_indent = item.end() if item else None
+        match = None if example else RULE_LINK.fullmatch(part)
+        if match:
+            title, key = match.groups()
+            if key in seen or key not in shared or title.lower().replace(" ", "-") != key:
+                raise ValueError(f"Invalid shared rule link {key!r}")
+            seen.add(key)
+            part = indent(shared[key], part.partition("[")[0]) if list_indent else shared[key]
+        elif not example and "shared.md" in part:
+            raise ValueError("Unresolved rule link")
+        parts.append(part)
+    result = "".join(parts)
+    if sum(not code and line == LOCAL_SECTION for code, line in markdown_parts(result)) != 1:
+        raise ValueError("Missing or duplicate local section")
+    return result
+
+
+def repository_rules():
+    """Only the verified GitHub identity and the action's own revision select policy."""
+    repo_id = os.environ.get("GITHUB_REPOSITORY_ID")
+    if repository() == "fin-assist/agent-tooling" and repo_id == "1493981490":
+        return required_text("AGENTS.md")
+
+    match = re.fullmatch(r"fin-assist/([a-z0-9-]+)", repository())
+    if not match:
+        raise ValueError("Invalid repository for central rules.")
+    path = f"rules/repositories/{match[1]}.md"
+    page = required_text(path) + "\n"
+    source = RULE_SOURCE.match(page)
+    if not source or source[1] != repo_id:
+        raise ValueError(f"Missing or mismatched repository ID in {path}.")
+    page = page[source.end():]
+    selected = set(rule_links(page))
+    shared = rule_sections(required_text("rules/shared.md"), selected) if selected else {}
+    return assemble_rules(page, shared)
+
+
+def instruction_sections(text):
+    """Keep the heading hierarchy and separate ordinary paragraphs from examples."""
+    headings, blocks, paragraph = {}, [], []
+
+    def finish_paragraph():
+        if paragraph:
+            blocks.append((False, "".join(paragraph).rstrip("\n")))
+            paragraph.clear()
+
+    for example, part in markdown_parts(text):
+        if example:
+            finish_paragraph()
+            blocks.append((True, part.rstrip("\n")))
+        elif match := re.match(r"^(#{1,6}) ", part):
+            finish_paragraph()
+            yield tuple(headings.values()), blocks
+            level = len(match[1])
+            headings = {depth: title for depth, title in headings.items() if depth < level}
+            headings[level] = part.rstrip()
+            blocks = []
+        elif not part.strip() or part == LOCAL_SECTION:
+            finish_paragraph()
+        else:
+            # Keep each list item with its continuation lines.
+            if LIST_ITEM.match(part):
+                finish_paragraph()
+            paragraph.append(part)
+    finish_paragraph()
+    yield tuple(headings.values()), blocks
+
+
+def contextual_blocks(blocks):
+    """Index each complete item once, independently of the order used for output."""
+    lead = ()
+    items = []
+    owners = {}
+    parts = {}
+    examples = {}
+    for i, (example, text) in enumerate(blocks):
+        first_line = text.partition("\n")[0].expandtabs(4)
+        indent = len(first_line) - len(first_line.lstrip(" "))
+        while items and indent < items[-1][0]:
+            items.pop()
+        item = None if example else LIST_ITEM.match(first_line)
+        if items and not item and not example:
+            # Compare the parent with all continuations as a single unit.
+            parts[items[-1][1]].append(i)
+            continue
+
+        parts[i] = [i]
+        if item or items:
+            owners[i] = lead + tuple((parent, len(parts[parent]), examples[parent])
+                                     for _, parent in items)
+            if item:
+                items.append((item.end(), i))
+                examples[i] = b""
+            else:
+                # A changed example (e.g. a branch filter) changes subsequent checks.
+                parent = items[-1][1]
+                examples[parent] = sha256(examples[parent] + text.encode()).digest()
+        else:
+            owners[i] = lead if example else ()
+            if not example:
+                lead = ((i, 1, b""),)
+            elif lead:
+                parent, offset, context = lead[0]
+                lead = ((parent, offset, sha256(context + text.encode()).digest()),)
+
+    complete = {i: (blocks[i][0], "\n\n".join(blocks[j][1] for j in indices))
+                for i, indices in parts.items()}
+    for i, parents in owners.items():
+        scope = tuple((complete[parent], offset, context) for parent, offset, context in parents)
+        required = {parent: parts[parent] for parent, _, _ in parents}
+        required[i] = parts[i]
+        yield (scope, complete[i]), required
+
+
+def has_review_instructions(sections):
+    return any(
+        any(char.isalnum() for char in LIST_ITEM.sub("", text, count=1))
+        for path, blocks in sections if "## Code Review Rules" in path
+        for example, text in blocks if not example
+    )
+
+
+def validated_sections(central):
+    """Apply the same review policy requirements during inventory checks and live review."""
+    sections = list(instruction_sections(central))
+    review_sections = sum(1 for path, _ in sections if path and path[-1] == "## Code Review Rules")
+    if review_sections != 1 or not has_review_instructions(sections):
+        raise ValueError("Missing, empty or duplicate central Code Review Rules.")
+    return sections
+
+
+def additional_rules(central, base):
+    """Retain the complete base and add only missing blocks under the same headings."""
+    existing = {}
+    for path, blocks in instruction_sections(base):
+        existing.setdefault(path, set()).update(key for key, _ in contextual_blocks(blocks))
+    additions = []
+    for path, blocks in validated_sections(central):
+        original = existing.get(path, set())
+        missing = {}
+        for key, groups in contextual_blocks(blocks):
+            if key not in original:
+                missing.update(groups)
+        if missing:
+            positions = sorted(j for indices in missing.values() for j in indices)
+            additions.append("\n\n".join([*path, *(blocks[i][1] for i in positions)]))
+    return "\n\n".join(additions)
+
+
 def source_prompt(pull, files, focus, rules):
     shared = required_text("rules/AGENTS.md")
-    if "## Code Review Rules" not in shared.splitlines():
-        raise ValueError("Missing Code Review Rules in rules/AGENTS.md.")
+    if not has_review_instructions(instruction_sections(shared)):
+        raise ValueError("Missing or empty Code Review Rules in rules/AGENTS.md.")
     template = required_text("prompts/review.md")
     fields = {
         "repository": repository(), "number": pull["number"], "shared_sha": shared_sha(),
@@ -266,6 +503,9 @@ def source_prompt(pull, files, focus, rules):
     names = {name for _, name, _, _ in Formatter().parse(template) if name is not None}
     if names != fields.keys():
         raise ValueError("Missing or unexpected fields in prompts/review.md.")
+    extra = additional_rules(repository_rules(), rules)
+    if extra:
+        fields["shared_rules"] += "\n\nAdditional central repository rules\n" + extra
     return template.format_map(fields) + "\n"
 
 

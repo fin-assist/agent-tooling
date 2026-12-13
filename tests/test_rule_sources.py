@@ -2,43 +2,23 @@
 
 from pathlib import Path
 import re
+import sys
 import unittest
 
 import yaml
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "actions/review"))
+from codex_cli_review import (
+    LOCAL_SECTION, RULE_SOURCE, assemble_rules, rule_links, rule_sections, validated_sections,
+)
+
 RULES = ROOT / "rules"
-SOURCE = re.compile(rb"<!-- GitHub repository ([1-9][0-9]*) at [0-9a-f]{40} -->\n")
-LINK = re.compile(rb"(?m)^\[([^\]\n]+)\]\(\.\./shared\.md#([a-z0-9-]+)\)\n")
-LOCAL = b"<!-- local-only -->\n"
 
 
-def sections(text):
-    """The level-one headings name the sections. All lower headings belong to the rules."""
-    result = {}
-    if not text.startswith(b"# ") or b"shared.md" in text:
-        raise ValueError("Expected standalone shared rules")
-    for block in re.split(rb"(?m)^# ", text)[1:]:
-        title, _, body = block.partition(b"\n\n")
-        key = title.lower().replace(b" ", b"-")
-        if not re.fullmatch(rb"[a-z0-9]+(?:-[a-z0-9]+)*", key) or key in result or not body.strip():
-            raise ValueError(f"Invalid, empty or duplicate section {title!r}")
-        result[key] = body.rstrip(b"\n") + b"\n"
-    return result
-
-
-def assemble(page, shared):
-    def include(match):
-        title, key = match.groups()
-        if key not in shared or title.lower().replace(b" ", b"-") != key:
-            raise ValueError(f"Invalid shared rule link {key!r}")
-        return shared[key]
-
-    result = LINK.sub(include, page)
-    if b"shared.md" in result or result.splitlines(keepends=True).count(LOCAL) != 1:
-        raise ValueError("Unresolved rule link or missing/duplicate local section")
-    return result
+def active_headings(text):
+    return [path[-1] for path, _ in validated_sections(text) if path]
 
 
 class TestRuleSources(unittest.TestCase):
@@ -48,22 +28,22 @@ class TestRuleSources(unittest.TestCase):
         path = RULES / "shared.md"
         if any(p.is_symlink() for p in (RULES, directory, path)):
             raise ValueError("Unexpected symlink in rule sources")
-        cls.shared = sections(path.read_bytes())
+        cls.shared = rule_sections(path.read_text(encoding="utf-8"))
         cls.pages = {}
         for path in directory.iterdir():
             if path.is_symlink() or not re.fullmatch(r"[a-z0-9-]+\.md", path.name):
                 raise ValueError(f"Unexpected source {path}")
-            cls.pages[path.stem] = path.read_bytes()
+            cls.pages[path.stem] = path.read_text(encoding="utf-8")
 
     def test_inventory_and_review_rules(self):
-        skills = yaml.safe_load((ROOT / "skills/repositories.yml").read_bytes())
+        skills = yaml.safe_load((ROOT / "skills/repositories.yml").read_text(encoding="utf-8"))
         ids = []
         for name, text in self.pages.items():
             with self.subTest(repository=name):
-                source = SOURCE.match(text)
+                source = RULE_SOURCE.match(text)
                 self.assertIsNotNone(source)
-                ids.append(source[1].decode("ascii"))
-                result = assemble(text[source.end():], self.shared).decode("utf-8").splitlines()
+                ids.append(source[1])
+                result = active_headings(assemble_rules(text[source.end():], self.shared))
                 self.assertEqual(result.count("## Code Review Rules"), 1)
                 if name not in {"go-bff-template", "plainfin-cli"}:
                     self.assertEqual(result.count("### Skill selection before review (FIN-421)"), 1)
@@ -73,23 +53,67 @@ class TestRuleSources(unittest.TestCase):
     def test_shared_sections(self):
         usage = {key: set() for key in self.shared}
         for name, text in self.pages.items():
-            for _, key in LINK.findall(text):
+            for key in rule_links(text):
                 self.assertNotIn(name, usage[key])
                 usage[key].add(name)
         for key, names in usage.items():
             self.assertGreaterEqual(len(names), 2, key)
 
     def test_shared_edit_only_affects_subscribers(self):
-        key = b"review-skill-selection"
-        edited = {**self.shared, key: self.shared[key] + b"Update\n"}
-        changed = {n for n, p in self.pages.items() if assemble(p, self.shared) != assemble(p, edited)}
+        key = "review-skill-selection"
+        edited = {**self.shared, key: self.shared[key] + "Update\n"}
+        changed = {n for n, p in self.pages.items() if assemble_rules(p, self.shared) != assemble_rules(p, edited)}
         self.assertEqual(changed, self.pages.keys() - {"go-bff-template", "plainfin-cli"})
 
+    def test_heading_inside_shared_example_cannot_split_a_rule(self):
+        for fence in ("```", "~~~~"):
+            with self.subTest(fence=fence):
+                body = f"Read the example.\n\n{fence}sh\n# Example\n\ntrue\n{fence}\n\nCheck rollback.\n"
+                self.assertEqual(rule_sections("# One\n\n" + body + "\n# Two\n\nNext.\n"),
+                                 {"one": body, "two": "Next.\n"})
+
+    def test_indented_markers_do_not_open_or_close_examples(self):
+        for indent in ("    ", "\t"):
+            body = f"```sh\n{indent}```\n# Still code\n\ntrue\n   ```\n\nCheck rollback.\n"
+            self.assertEqual(rule_sections("# One\n\n" + body), {"one": body})
+            text = f"# One\n\n{indent}```\n\n# Two\n\nNext.\n"
+            self.assertEqual(rule_sections(text)["two"], "Next.\n")
+
+    def test_links_in_examples_are_neither_subscriptions_nor_nested_includes(self):
+        link = "[One](../shared.md#one)\n"
+        example = f"```md\n{link}```\n"
+        self.assertEqual(rule_links(example), [])
+        self.assertEqual(rule_links(example + link), ["one"])
+        shared = rule_sections("# One\n\n" + example + "\nCheck.\n")
+        self.assertEqual(assemble_rules(link + LOCAL_SECTION, shared), example + "\nCheck.\n" + LOCAL_SECTION)
+
+    def test_inventory_ignores_review_headings_in_examples(self):
+        example = "```md\n## Code Review Rules\n```\n"
+        page = "## Code Review Rules\n\nVerify rollback.\n\n" + example + LOCAL_SECTION
+        self.assertEqual(active_headings(assemble_rules(page, {})).count("## Code Review Rules"), 1)
+        with self.assertRaisesRegex(ValueError, "Code Review Rules"):
+            active_headings(assemble_rules(example + LOCAL_SECTION, {}))
+
+    def test_inventory_rejects_an_example_without_active_review_rules(self):
+        page = "## Code Review Rules\n\n### Security\n\n```\nCheck access.\n```\n" + LOCAL_SECTION
+        with self.assertRaisesRegex(ValueError, "Code Review Rules"):
+            active_headings(assemble_rules(page, {}))
+
+    def test_inventory_rejects_comment_only_review_sections(self):
+        for body in ("- <!-- Pending -->", "1. <!-- Pending -->", "  * <!-- Draft -->",
+                     "<!-- Pending -->", "<!-- Draft\n\nCheck access.\n-->", "<!-- A --> <!-- B -->"):
+            with self.subTest(body=body):
+                page = "## Code Review Rules\n\n" + body + "\n" + LOCAL_SECTION
+                with self.assertRaisesRegex(ValueError, "Code Review Rules"):
+                    active_headings(assemble_rules(page, {}))
+                page += "Check access. <!-- Added recently -->\n"
+                self.assertEqual(active_headings(assemble_rules(page, {})), ["## Code Review Rules"])
+
     def test_invalid_sources_fail(self):
-        for text in (b"# A\n\n", b"# A\n\none\n# A\n\ntwo\n", b"# A\n\n[a](../shared.md#a)\n"):
+        for text in ("# A\n\n", "# A\n\none\n# A\n\ntwo\n", "# A\n\n[a](../shared.md#a)\n"):
             with self.subTest(text=text), self.assertRaises(ValueError):
-                sections(text)
-        for link in (b"[A](../shared.md#missing)\n", b"[B](../shared.md#a)\n",
-                     b"[A](../../shared.md#a)\n", LOCAL):
+                rule_sections(text)
+        for link in ("[A](../shared.md#missing)\n", "[B](../shared.md#a)\n",
+                     "[A](../../shared.md#a)\n", LOCAL_SECTION):
             with self.subTest(link=link), self.assertRaises(ValueError):
-                assemble(link + LOCAL, {b"a": b"Rule\n"})
+                assemble_rules(link + LOCAL_SECTION, {"a": "Rule\n"})
