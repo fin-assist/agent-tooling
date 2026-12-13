@@ -60,20 +60,65 @@ class TestSnapshot(unittest.TestCase):
         materials = set()
         for name, metadata in skills.items():
             with self.subTest(skill=name):
-                self.assertRegex(metadata["url"], r"\Ahttps://github[.]com/[\w.-]+/[\w.-]+\Z")
-                self.assertRegex(metadata["comparison_revision"], r"\A[0-9a-f]{40}\Z")
-                self.assertEqual(metadata["path"], f"skills/{name}")
+                if metadata["url"].startswith("https://codexskills.dev/"):
+                    self.assertRegex(metadata["url"], rf"\Ahttps://codexskills[.]dev/skills/[a-z-]+/{re.escape(name)}/\Z")
+                    self.assertEqual(metadata["snapshot"], "2026-11-04")
+                    self.assertNotIn("comparison_revision", metadata)
+                    self.assertEqual(metadata["licenses"], ["licenses/codexskills-MIT.txt"])
+                    self.assertEqual(metadata["license"], "MIT")
+                    header, _ = self.files[f"vendor/{name}/SKILL.md"].split(b"\n---\n", 1)
+                    self.assertIn(b"license: MIT", header.splitlines())
+                    self.assertIn(f"name: {name}".encode(), header.splitlines())
+                else:
+                    self.assertRegex(metadata["url"], r"\Ahttps://github[.]com/[\w.-]+/[\w.-]+\Z")
+                    self.assertRegex(metadata["comparison_revision"], r"\A[0-9a-f]{40}\Z")
+                    self.assertTrue(metadata["path"])
+                    self.assertNotIn("..", metadata["path"].split("/"))
                 self.assertRegex(metadata["license"], r"\S")
                 self.assertTrue(metadata["licenses"])
                 licenses.update(metadata["licenses"])
                 prefix = f"vendor/{name}/"
                 self.assertCountEqual(metadata["materials"], [p for p in self.files if p.startswith(prefix)])
                 materials.update(metadata["materials"])
-                guide = self.files[prefix + "SKILL.md"].decode("utf-8")
-                for reference in re.findall(r'(?<![\w/.-])(references/[\w./-]+)', guide):
-                    self.assertIn(prefix + reference, metadata["materials"])
+                for path in metadata["licenses"]:
+                    self.assertIn(path, self.files)
+                    self.assertTrue(path.startswith(("licenses/", prefix)))
+                for path, source in metadata.get("additional_sources", {}).items():
+                    self.assertIn(prefix + path, metadata["materials"])
+                    self.assertIn(source["license"], {"MIT", "MPL-2.0"})
+                    self.assertTrue(source["notices"])
+                    self.assertLessEqual(set(source["notices"]), set(metadata["licenses"]))
+                    self.assertRegex(source["url"], r"/blob/[a-f0-9]{40}/")
+                if name in {"qa-project-context", "yandex-cloud-cli"}:
+                    self.assertTrue(metadata["reference_only"])
+                    self.assertNotIn(prefix + "SKILL.md", self.files)
+                    self.assertTrue(any(p.startswith(prefix + "references/") for p in metadata["materials"]))
+                    continue
+                self.assertNotIn("reference_only", metadata)
+                for path in [prefix + "SKILL.md", *metadata.get("variants", {}).values()]:
+                    self.assertIn(path, metadata["materials"])
+                    guide = self.files[path].decode("utf-8")
+                    for reference in re.findall(r'(?<![\w/.-])(references/[\w./-]+)', guide):
+                        self.assertIn(prefix + reference, metadata["materials"])
         self.assertEqual(materials, {p for p in self.files if p.startswith("vendor/")})
-        self.assertEqual(licenses, {p for p in self.files if p.startswith("licenses/")})
+        self.assertEqual({p for p in licenses if p.startswith("licenses/")},
+                         {p for p in self.files if p.startswith("licenses/")})
+
+    def test_original_snapshot(self):
+        # The digest covers all files, including notices, reference-only trees and scripts.
+        hashes = {path: sha256(data).hexdigest() for path, data in self.files.items()}
+        digest = sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
+        self.assertEqual(digest, "076831b7642d6b66690d349585a1c08b254bff48ab5521227fadff18f9080ae9")
+
+    def test_read_only_variant_has_only_the_original_override(self):
+        prefix = "vendor/github-actions-validator/"
+        paths = self.manifest["skills"]["github-actions-validator"]["variants"]
+        self.assertEqual(paths, {"plainfin-read-only": prefix + "SKILL.plainfin-read-only.md"})
+        guide = self.files[prefix + "SKILL.md"]
+        header, content = guide.split(b"\n---\n", 1)
+        override = (SKILLS / "variants/plainfin-read-only.md").read_bytes()
+        expected = header + b"\n---\n\n" + override + b"\n" + content
+        self.assertEqual(self.files[paths["plainfin-read-only"]], expected)
 
     def test_engineering_suite_notice_matches_its_source(self):
         skill = self.manifest["skills"]["code-review-and-quality"]

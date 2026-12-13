@@ -55,6 +55,13 @@ class TestSkillMap(unittest.TestCase):
                 self.assertLessEqual(set(overrides), set(names))
                 selections[repo] = {name: overrides.get(name, "default") for name in names}
 
+        # Every assignment must resolve in this same checked-in snapshot.
+        skills = json.loads((SKILLS / "snapshot.json").read_text(encoding="utf-8"))["skills"]
+        self.assertEqual(set(skills), set().union(*selections.values()))
+        expected_variants = {(name, variant) for selected in selections.values()
+                             for name, variant in selected.items() if variant != "default"}
+        self.assertEqual(expected_variants, {(name, variant) for name, item in skills.items()
+                                             for variant in item.get("variants", {})})
         self.assertEqual(used, set(groups))
         self.assertEqual(len(selections), 21)
         self.assertEqual(sum(map(len, selections.values())), 337)
