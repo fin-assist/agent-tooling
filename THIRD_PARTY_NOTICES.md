@@ -2,9 +2,9 @@
 
 ## Engineering Suite 1.1.1
 
-Копируйте каталог целиком с обоими уведомлениями MIT. Для наблюдаемости
-обязательно приложите приоритетное уточнение `review_note` из [снимка](skills/snapshot.json).
-В таблице дан пример первого профиля. `intermediary_ref` указывает на поставщика в том же JSON.
+Копируйте каталог с обоими уведомлениями MIT. Для двух последних профилей
+обязательно приложите `review_note` из [снимка](skills/snapshot.json).
+Уточнения важнее примеров. Таблица иллюстрирует первый профиль.
 
 - [code-review-and-quality](skills/vendor/code-review-and-quality/)
 - [security-and-hardening](skills/vendor/security-and-hardening/)

@@ -17,6 +17,7 @@
       "review_note": "Guide and checklist: tail sampling can keep all error traces only if none are lost earlier, including to head sampling."
     },
     "security-and-hardening": {
+      "review_note": "Validate update fields by allowlist before taskService.update. Ignore .env and .env.* except a secret-free .env.example.",
       "url": "https://github.com/addyosmani/agent-skills",
       "comparison_revision": "301b02b12bff98e4688e6984af6556802322bbde",
       "path": "skills/security-and-hardening",

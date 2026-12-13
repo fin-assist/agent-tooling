@@ -94,12 +94,11 @@ class TestSnapshot(unittest.TestCase):
         data = self.files["licenses/addyosmani-MIT.txt"]
         self.assert_notice_blob(data, source)
 
-    def test_sampling_note(self):
-        skill = self.manifest["skills"]["observability-and-instrumentation"]
-        self.assertEqual(skill["review_note"], "Guide and checklist: tail sampling can keep all error traces only if none are lost earlier, including to head sampling.")
-
     def test_engineering_profiles_keep_both_original_notices(self):
-        for name in ("observability-and-instrumentation", "security-and-hardening"):
+        names = ("observability-and-instrumentation", "security-and-hardening")
+        notes = [self.manifest["skills"][n]["review_note"] for n in names]
+        self.assertEqual(sha256(json.dumps(notes).encode()).hexdigest(), "a2f16c9dfeba8c32e7ccfd9bdce4abe8d693b10e3a5ca90fb71e5b20467a2114")
+        for name in names:
             with self.subTest(skill=name):
                 skill = self.manifest["skills"][name]
                 self.assertEqual(skill["license"], "MIT")
@@ -109,13 +108,10 @@ class TestSnapshot(unittest.TestCase):
                     source = source[field]
                 self.assertEqual(source["package"], "engineering-suite@openai-curated-remote")
                 self.assertEqual(source["version"], "1.1.1")
-                notices = {
-                    "licenses/addyosmani-MIT.txt": "LICENSE",
-                    "licenses/engineering-suite-MIT.txt": "ENGINEERING-SUITE-LICENSE.txt",
-                }
-                self.assertCountEqual(skill["licenses"], notices)
-                for notice, file in notices.items():
-                    self.assertEqual(self.files[f"vendor/{name}/{file}"], self.files[notice])
+                base = self.manifest["skills"]["code-review-and-quality"]
+                self.assertCountEqual(skill["licenses"], base["licenses"])
+                for file in ("LICENSE", "ENGINEERING-SUITE-LICENSE.txt"):
+                    self.assertEqual(self.files[f"vendor/{name}/{file}"], self.files[f"vendor/code-review-and-quality/{file}"])
                 source = skill["notice_source"]
                 self.assertEqual(source["url"], f'{skill["url"]}/blob/{skill["comparison_revision"]}/LICENSE')
                 self.assert_notice_blob(self.files["licenses/addyosmani-MIT.txt"], source)
