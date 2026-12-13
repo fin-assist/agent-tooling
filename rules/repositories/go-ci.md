@@ -1,3 +1,4 @@
+<!-- GitHub repository 1436974551 at 6527faaa29beb99ad8194357508ea42a31a19706 -->
 # FinAssist shared Go CI
 
 This repository owns reusable Go CI, lint profiles and their regression tests. It is infrastructure, not a service template or a Go library. Consumers retain their own module identity, test suites and coverage policies.
@@ -47,9 +48,9 @@ and code comments only when it misrepresents behavior or makes it ambiguous.
 
 Go constant placement is not applicable to this repository's current non-Go code.
 
-[shared/review/skill-selection.md](../shared/review/skill-selection.md)
+[Review skill selection](../shared.md#review-skill-selection)
 
-[shared/review/complexity-and-safeguards.md](../shared/review/complexity-and-safeguards.md)
+[Mandatory review safeguards](../shared.md#mandatory-review-safeguards)
 
 ### Security
 

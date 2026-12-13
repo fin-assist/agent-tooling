@@ -1,3 +1,4 @@
+<!-- GitHub repository 1424429483 at 3c8a49cd926a8b34b766754c38f97804b8fb3d95 -->
 # Instructions for code agents
 
 `bank-bff` is the stateless HTTP backend for frontend of «Понятные финансы», adapted from
@@ -91,7 +92,17 @@ FIN-431/FIN-432: an assistant chart point without bounds retains its value/range
 
 ## Writing Go code
 
-[shared/go/repeated-literals.md](../shared/go/repeated-literals.md)
+- **Repeated literals (FIN-421):** in Go code, all literals used in multiple places must be constants. If a literal is
+  used across layers, place its constant at the domain level; if used only within one layer, place it at that
+  layer. This owner rule includes technical values; it is not an exception for config or transport. Domain-level
+  constants carry values only and must not import outer-layer behavior. In layered services the domain level is
+  `internal/domain`; in a flat library it is the library's model/contract package. If no domain package exists,
+  introduce only the concrete value's domain owner when an actual cross-layer use requires it, not an empty
+  layer in advance. Different meanings get separate named constants even when their values coincide.
+  Tests keep independent expected constants derived from the contract, not aliases of the production constant,
+  so an accidental production-value change still fails. Generated output is changed through its source.
+  Review applies this rule to new and changed code; it does not demand refactoring unrelated existing
+  literals, and the existing codebase is not claimed to satisfy it.
 
 ## SQL construction in Go
 
@@ -154,13 +165,16 @@ Tags are created only by the owner; release publication, image publication and d
 Skip style nits and personal naming preferences. Comment on wording in docs
 and code comments only when it misrepresents behavior or makes it ambiguous.
 
-[shared/review/skill-selection.md](../shared/review/skill-selection.md)
+[Review skill selection](../shared.md#review-skill-selection)
 
-[shared/review/complexity-and-safeguards.md](../shared/review/complexity-and-safeguards.md)
+[Mandatory review safeguards](../shared.md#mandatory-review-safeguards)
 
 ### Go constants (FIN-421)
 
-[shared/review/constants-api.md](../shared/review/constants-api.md)
+Check repeated literals and the layer owning each constant: reuse across layers belongs at the domain level;
+reuse within one layer belongs in that layer. Check the uses and imports, not just the declaration name.
+Use the domain definition and independent test expectations in Writing Go code above.
+Do not merge constants of different meanings merely because the values match, or demand unrelated legacy cleanup.
 
 ### Existing mandatory review passes
 
@@ -177,7 +191,7 @@ API tests for success, its declared errors, token, Idempotency-Key, schema, clie
 
 `scripts/stage_artifact.py` retains the local binary-extraction CLI. FIN-524 builds and packages the tested image in private infra; source workflows do not upload private artifacts. The private publisher requires exact successful source and broker push attempts before scanning and publishing service/stage OCI. `docs/stage-artifacts.md` describes digest/provenance validation. An image, stage bundle, successful CI, release or tag alone is not authorization to deploy. Only the owner or an operator explicitly authorized by the owner for the specific production release may initiate deployment. Agents must obtain that explicit production authorization before dispatching Deploy production. Manual production deployment uses `.github/workflows/deploy.yml` with `workflow_dispatch` on protected main and the reusable `fin-assist/go-ci/.github/workflows/shared-production-deploy.yml@main`. Manual rollback uses `.github/workflows/rollback.yml` and `fin-assist/go-ci/.github/workflows/shared-production-rollback.yml@main`. Keep both caller paths and reusable workflow references in sync with dispatcher validation. Store the go-ci Actions Write dispatch credential only in the main-only `production-request` Environment.
 
-[shared/stage/workflows.md](../shared/stage/workflows.md)
+Stage has separate protected-main workflows `.github/workflows/deploy-stage.yml` and `.github/workflows/rollback-stage.yml`. They call the shared `go-ci` stage workflow through the main-only `stage-request` Environment. The deployment report is linked from each service workflow run. See the [stage runbook](https://github.com/fin-assist/infra/tree/main/stage#service-actions-fin-540).
 
 ## Analytics reads (FIN-360)
 
@@ -255,8 +269,6 @@ the copied bootstrap still require human synchronization and stay outside bot-on
 The CI job runs real Renovate runtime/metadata fixtures with the pinned lock, without install scripts.
 Only signed bot-only dependency PRs may be merged by the controller; human PRs still require owner merge.
 
-## Shared Renovate source (FIN-456)
+[Renovate configuration](../shared.md#renovate-configuration)
 
-[shared/renovate/source.md](../shared/renovate/source.md)
-
-[shared/ci/service-tooling.md](../shared/ci/service-tooling.md)
+[Go service tooling](../shared.md#go-service-tooling)

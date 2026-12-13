@@ -1,2 +1,0 @@
-- Unit, integration and API each cover at least 80% of all production statements; combined does not replace a suite.
-- Every test is selected by its suite prefix, actually runs and is not skipped; profile evidence is nonempty.

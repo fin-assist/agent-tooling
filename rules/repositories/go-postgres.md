@@ -1,3 +1,4 @@
+<!-- GitHub repository 1432141734 at 013e28b0fd1f221e7c67aa15e91a6392c7dd99e0 -->
 # Instructions for code agents
 
 go-postgres is the shared PostgreSQL transaction manager and constraint-error infrastructure of
@@ -6,13 +7,7 @@ error mappers. FIN-253 adds explicit ownership of pools created by OpenPools; Ne
 borrows caller-owned pools. The library contains no domain-to-contract mapping and owns no tables or migrations.
 It is based on go-library-template. Read README.md before changing the public API.
 
-## Keep this file current
-
-[shared/documentation/libraries.md](../shared/documentation/libraries.md)
-
-## Where things are decided
-
-[shared/decisions/library-contracts.md](../shared/decisions/library-contracts.md)
+[Go library conventions](../shared.md#go-library-conventions)
 
 ## Repository map
 
@@ -38,28 +33,27 @@ and `Makefile` / pinned `shared-api.yml` (matching gorelease pins), `internal/pg
 golang-migrate, grpc-go, protobuf, prometheus client_golang, testcontainers-go, squawk. A new dependency is named in
 the PR with why it is needed: every service that imports the library inherits it.
 
-[shared/build/go-toolchain.md](../shared/build/go-toolchain.md)
-[shared/build/docker.md](../shared/build/docker.md)
-- `make lint` and `make api` run the pinned tools through `go run`; no separate install.
-[shared/build/python-dependencies.md](../shared/build/python-dependencies.md)
-[shared/build/script-regressions.md](../shared/build/script-regressions.md)
-[shared/build/library-coverage.md](../shared/build/library-coverage.md)
-- Every test or lint run gets a timeout (`timeout 600 make test` or the tool's own): a hung run blocks the session.
-[shared/build/local-library.md](../shared/build/local-library.md)
+[Go library build](../shared.md#go-library-build)
 
-## Principles
-
-The same priorities and rules as the services (`AGENTS.md` of `fin-assist/go-service-template`, «Principles»):
-
-[shared/principles/priorities.md](../shared/principles/priorities.md)
-
-[shared/principles/libraries.md](../shared/principles/libraries.md)
+[Go library principles](../shared.md#go-library-principles)
 
 ## Writing code
 
-[shared/go/repeated-literals.md](../shared/go/repeated-literals.md)
+- **Repeated literals (FIN-421):** in Go code, all literals used in multiple places must be constants. If a literal is
+  used across layers, place its constant at the domain level; if used only within one layer, place it at that
+  layer. This owner rule includes technical values; it is not an exception for config or transport. Domain-level
+  constants carry values only and must not import outer-layer behavior. In layered services the domain level is
+  `internal/domain`; in a flat library it is the library's model/contract package. If no domain package exists,
+  introduce only the concrete value's domain owner when an actual cross-layer use requires it, not an empty
+  layer in advance. Different meanings get separate named constants even when their values coincide.
+  Tests keep independent expected constants derived from the contract, not aliases of the production constant,
+  so an accidental production-value change still fails. Generated output is changed through its source.
+  Review applies this rule to new and changed code; it does not demand refactoring unrelated existing
+  literals, and the existing codebase is not claimed to satisfy it.
 
-[shared/go/library-language.md](../shared/go/library-language.md)
+- Code, comments, identifiers, commit messages — English. `docs/*.md`, `README.md`, `CHANGELOG.md`, PR title and
+  description — Russian. A doc comment on every exported identifier, saying what the caller must guarantee
+  (inside a transaction, on the primary, after the identity interceptor) and which errors come back.
 - Every library PR adds a Russian entry to `CHANGELOG.md` under `[Unreleased]` in that same PR, including
   documentation, tests and CI changes. Include its FIN key when there is one; internal changes must not claim a
   runtime or API change. A release PR moves the accumulated entries into the version section (`docs/releasing.md`).
@@ -99,32 +93,86 @@ The same priorities and rules as the services (`AGENTS.md` of `fin-assist/go-ser
   primary/replica pair, closing all partial startup resources and each pool once on Close. Stop users and return
   acquired connections before Close. Keep explicit service-side read routing and operation mapping; do not import
   service or gRPC context packages. Connection errors expose only documented safe causes, never raw DSN/driver text.
-[shared/go/library-errors.md](../shared/go/library-errors.md)
-[shared/go/library-database.md](../shared/go/library-database.md)
-[shared/go/sql-construction.md](../shared/go/sql-construction.md)
-[shared/go/validation.md](../shared/go/validation.md)
-[shared/go/library-time.md](../shared/go/library-time.md)
+- **Errors**: client-facing errors only through `finerr` constructors; `status.Error`, `status.New`,
+  `errdetails.ErrorInfo` are forbidden by the linter; an internal refusal is a bare code built in one function with
+  a nolint and its reason. Errors the service handles are exported sentinel values or types, checked with
+  `errors.Is` / `errors.As`, and listed in the doc comment.
+- Database: SQL with parameters only (`$1`), table and column names are constants; tables are named
+  `<library>_<name>` so they never collide with a service's. Migrations follow `docs/migrations.md` of the service
+  template; a released migration never changes (`docs/releasing.md`, «Миграции»).
+- **SQL construction:** write fixed-structure queries as plain SQL with parameters (`$1`, `$2`, … for
+  PostgreSQL). Use [Squirrel](https://github.com/Masterminds/squirrel) (`github.com/Masterminds/squirrel`) only
+  when assembling a query dynamically, such as optional predicates or varying column lists. Changing argument
+  values alone does not make a query dynamic. This limited use is an approved exception to "standard library
+  first". Parameterize values; keep identifiers and structural fragments constant or from an explicit allowlist.
+  Use `PlaceholderFormat(sq.Dollar)` for PostgreSQL builders. If a dynamic query cannot be expressed by the
+  builder, explain the limitation beside its manual construction and preserve parameterization.
+- No validation or logic in the schema (FIN-194, «Что можно в схеме» in the service template's `docs/migrations.md`):
+  allowed are `PRIMARY KEY`, `UNIQUE`, `FOREIGN KEY` with any `ON DELETE` / `ON UPDATE` action (`SET DEFAULT`
+  included), `NOT NULL`, `DEFAULT`, indexes (unique, partial and expression ones included) and generated columns
+  `GENERATED ALWAYS AS (…) STORED` (a value computed for storage or search, not validation); an identity column
+  (`GENERATED ALWAYS AS IDENTITY`) is a separate case, a key, and is allowed too. Not allowed: `CHECK`, `EXCLUDE`,
+  triggers, stored functions or procedures, domains with constraints. The library checks such invariants in Go with
+  unit tests and runs actions on a write (`pg_notify` included) in the service's transaction. DDL inside a migration
+  (a `DO` block creating the initial set of partitions, `RAISE EXCEPTION` in an irreversible down file) runs once on
+  `migrate up` / `migrate down`, is not runtime logic and is allowed.
+  A cross-row invariant (a former `EXCLUDE`, «one active row», non-overlapping intervals) is expressed by a unique
+  index where possible (a partial `UNIQUE`, for example); otherwise code checks it under a lock in the service's
+  transaction — `SELECT … FOR UPDATE` of the parent row or a transaction-level advisory lock,
+  `pg_advisory_xact_lock(key)` (released on `COMMIT` / `ROLLBACK`; a session `pg_advisory_lock` would stay on the
+  pooled connection) — and an integration test with two concurrent writers on PostgreSQL covers it.
+- Time: "now" comes from the injected clock, never `time.Now()` in logic or queries; durations for metrics and
+  timeouts may use `time.Now()` / `time.Since`. Money: integer minor units (`int64`), never floats.
+- Concurrency: an exported type says whether it is safe for concurrent use; a background goroutine is started only
+  by a `Run(ctx)` the service calls (a `worker.Job`), stops when the context ends and never outlives it.
+- Logs: `*Context` methods of the passed logger; no tokens, keys, DSNs, statement contents or assistant dialogue in
+  logs or errors. Metrics: names `finassist_<library>_…`, help texts, bounded labels only — never `user_id`, an
+  object ID or free text; the README lists them.
+- Dev-only behaviour (a dev token source, a fake verifier) is a separate constructor the service can call only in
+  `ENV=dev`, and the library documents that; it never switches on by itself.
 
-## Tests
-
-[shared/tests/library-scope.md](../shared/tests/library-scope.md)
-[shared/tests/library-usage.md](../shared/tests/library-usage.md)
-
-Also:
-
-[shared/tests/library-bug-fixes.md](../shared/tests/library-bug-fixes.md)
-- FIN-243 requires independent unit/integration/public API total80 statements gates; see Independent coverage below.
-  Coverage percentages do not replace scenario review.
+[Go library tests](../shared.md#go-library-tests)
 
 ## Checks
 
-[shared/checks/api-snapshot.md](../shared/checks/api-snapshot.md)
+FIN-264: `scripts/api_check.py` snapshots remote tag identity before selecting the
+release segment. An unpublished version uses its current first-parent same-version
+segment; an already published tag anchors its historical segment. This distinguishes
+retries from restoring a published CHANGELOG section after a revert, including typos.
+Every unpublished version and every checked HEAD tagged with that version gets
+-version against the previous release. Published development keeps the newest base.
+Before/after tag SHA must agree. Publication during a check cannot substitute an
+abandoned attempt or suppress an invalid verdict other than the pinned full
+already-exists summary. Preparation branches, foreign/moved/deleted tags and remote
+failures fail closed. Audited legacy pins bind exact module/version/SHA only; their remote tag must
+exist even if absent locally, never treated as an unpublished candidate.
+See `docs/releasing.md` and `scripts/test_api_check.py`; keep required api and read-only rights.
 
-[shared/checks/library-ci.md](../shared/checks/library-ci.md)
+CI (table in `README.md`): `go mod tidy` clean, `go vet`, `go test -race` with PostgreSQL 18 in Docker and coverage
+of three independent suites, script tests and the `CHANGELOG.md` format, golangci-lint, `gorelease` against the latest tag, and
+on PRs the migration checks (existing files unchanged, squawk on new ones). Run `make test` (or `make cover`),
+`make lint` and `make api` before pushing.
 
-[shared/checks/checkout.md](../shared/checks/checkout.md)
+Workflows: every `actions/checkout` except `release.yml` and `claude.yml` sets `persist-credentials: false`, and a
+`run:` script reads branch names and event fields from `env:`, never from `${{ … }}` in its text (FIN-301,
+`scripts/test_workflow_hardening.py`, which checks the values decoded by PyYAML in `*.yml` and `*.yaml`).
 
-[shared/checks/independent-coverage.md](../shared/checks/independent-coverage.md)
+### Independent coverage (FIN-243)
+
+Unit, integration and public API each require total >=80% Go statements independently, using
+pinned go-test-coverage/v2 v2.23.0 and its owner-approved 79.95% rounding. Every suite instruments
+the same packages from go list -race ./..., excluding only the exact module/internal/pgtest package
+(owner decision 2026-10-25). All tests still run over ./..., including pgtest tests; other ordinary
+.go helpers and generated production code remain instrumented.
+Combined uses the tool's native comma-profile union and never compensates for a failed level.
+
+Name tests TestUnit..., TestIntegration... or TestAPI... and fuzz targets FuzzUnit...,
+FuzzIntegration... or FuzzAPI.... Race-enabled inventory rejects unclassified tests/fuzz targets
+before every collector. Executable Example... functions run in API; examples without Output
+remain compile-only as in go test. Unit uses no DB/network. Integration uses real dependencies.
+API exercises exported Go contracts as a service consumer, including caller-owned PostgreSQL
+transactions and actual transport/interceptor chains where applicable; internal fake handlers
+are not public API tests. Keep existing examples and all existing tests.
 
 make collect-{unit,integration,api} runs separate race/count1 Go suites with a timeout.
 check-suite.sh requires an executed passing Test event, rejects failed/skipped tests and a
@@ -142,54 +190,38 @@ Only the exact internal/pgtest package is excluded from all three instrumentatio
 A similarly named package or a nested package is not excluded. No executable production statements
 means the existing profile guard fails; an empty scaffold never passes as 100%.
 
-## Workflow
-
-[shared/workflow/library-branches.md](../shared/workflow/library-branches.md)
-- After the PR is open and all planned changes are pushed, request a review with one PR comment in Russian addressed
-  to both reviewers; it starts with `@codex @claude`:
-
-[shared/workflow/library-request.md](../shared/workflow/library-request.md)
-
-[shared/workflow/review-integrations.md](../shared/workflow/review-integrations.md)
-<!-- local-only -->
-[shared/workflow/library-review.md](../shared/workflow/library-review.md)
-[shared/workflow/waiting.md](../shared/workflow/waiting.md)
-- Address findings in follow-up commits on the same branch, reply in the thread and resolve it, then request a
-  review again. Agents never merge a PR; the owner does.
+[Go library workflow](../shared.md#go-library-workflow)
+[Go library review requests](../shared.md#go-library-review-requests)
+[Review follow-up](../shared.md#review-follow-up)
 
 ## Code Review Rules
 
-[shared/review/skill-selection.md](../shared/review/skill-selection.md)
+[Review skill selection](../shared.md#review-skill-selection)
 
-[shared/review/complexity-and-safeguards.md](../shared/review/complexity-and-safeguards.md)
+[Mandatory review safeguards](../shared.md#mandatory-review-safeguards)
 
-### Go constants (FIN-421)
-
-[shared/review/constants-go.md](../shared/review/constants-go.md)
+[Go constants in review](../shared.md#go-constants-in-review)
 
 ### Existing mandatory review passes
 
-[shared/review/library-readers.md](../shared/review/library-readers.md)
+Read by `@claude` (through `CLAUDE.md`) and by the Codex integration, which looks for the `Code Review Rules` heading. Three areas get a
+dedicated pass on every PR: Security, Tests and Compatibility. A flaw here is copied into every service that
+updates the library.
 
 ### General
 
 - Write all review comments in Russian (summary and inline). Identifiers and quotes stay as they are.
-[shared/review/library-findings.md](../shared/review/library-findings.md)
+- Report only verified problems with a concrete failure scenario: which service, caller, request or data, what goes
+  wrong. Skip style nits, naming preferences and wording of comments and docs unless the text misstates the
+  behaviour.
+- Weigh findings by the priorities of «Principles»: missing tests first, then clarity, then security beyond the
+  mandatory rules, then performance; a performance finding needs a measurement or an evident cost, not a guess.
+- Post each finding as an inline comment on the changed line. The summary lists what was checked, with a
+  «Безопасность», a «Тесты» and a «Совместимость» part; «not affected» is a valid answer, with one line why.
 - Check that the PR references its YouTrack issue, adds its `CHANGELOG.md` line (including docs/test/CI-only PRs),
   and updates `README.md` («Внедрение»), this file and `docs/` when it changes what they describe.
 
-### Security
-
-[shared/review/library-security.md](../shared/review/library-security.md)
-- New dependencies: flag a new library that gets network, storage or data access, so the owner decides on it.
-
-### Tests
-
-[shared/review/library-tests.md](../shared/review/library-tests.md)
-
-### Compatibility
-
-[shared/review/library-compatibility.md](../shared/review/library-compatibility.md)
+[Go library review criteria](../shared.md#go-library-review-criteria)
 
 ### Checklist
 
@@ -198,25 +230,24 @@ means the existing profile guard fails; an empty scaffold never passes as 100%.
 - A new client-facing error goes through `finerr`; a new reason or metadata key exists in `contracts` first.
 - A new query by a key is scoped by its owner and has a test with another owner's key.
 - A write that goes with an effect uses the service's transaction and fails without one.
-[shared/review/library-migrations.md](../shared/review/library-migrations.md)
+- A new migration follows the service template's `docs/migrations.md`, passes squawk and up → down → up, and no
+  existing file changed; it adds no `CHECK`, `EXCLUDE`, trigger, stored function or procedure, or domain with
+  constraints (FIN-194; indexes, expression ones included, and generated columns are allowed).
 - A new metric is `finassist_<library>_…` with bounded labels and is listed in the README.
 - No logger, registry, clock or setting is taken from process-wide state.
 - Each suite independently meets its total80 statements gate; unmet scenarios and coverage remain explicit.
 
 ## Renovate automation
 
-[shared/renovate/required-check.md](../shared/renovate/required-check.md)
+FIN-448: the controller requires exactly one App15368 binding for every configured required context
+and explicit no-force/no-delete target protection before baseline writes. Conflicting or unknown PR
+mergeability blocks retry claims, quarantine and close at entry and final freshness checks; known
+nonconflicting blocked red CI may still receive its one retry. Preserve the stricter green merge guards.
 
-[shared/renovate/automation.md](../shared/renovate/automation.md)
+FIN-211: dependency-only Renovate PRs may be merged/closed by the reviewed `renovate-policy.yml` controller, after exact-head required CI and bot-only commit checks. Ordinary PRs and release-to-main PRs still require the owner. Do not enable native automerge or bypass protections. Preserve base policy in `renovate-base.json` (schedules, groups, allowed versions and manual Go upgrades); generated target/version approvals live on the separate `renovate-policy` branch. Failed exact values are isolated for explicit Dashboard approval; new values keep their original groups. AndroidX/Compose and mixed groups never auto-merge. See `docs/renovate-policy.md` for credentials, safeguards, bootstrap and verification.
 
 FIN-237: unless repository variable `RENOVATE_POLICY_ENABLED` is exactly `true`, the controller is a successful no-op: no credentials, config sync or API requests. A separate workflow gate with no permissions, secrets or environment compares the value case-sensitively in shell and emits only literal true/false; the privileged job needs that output before entering its environment. Do not compare the raw variable with Actions `==`, which ignores case. `--bootstrap` is an explicit separate operation that always requires `RENOVATE_POLICY_TOKEN`, even while disabled. Bootstrap and protect the repository's own `renovate-policy` presets before merging a config that references them; activation follows verified credentials, main-only environment and strict branch protections. Never replace a missing policy token with `GITHUB_TOKEN`.
 
-## Shared Go CI (FIN-372)
+[Go library CI](../shared.md#go-library-ci)
 
-[shared/ci/private-inputs.md](../shared/ci/private-inputs.md)
-
-[shared/ci/lint.md](../shared/ci/lint.md)
-
-## Shared Renovate source (FIN-456)
-
-[shared/renovate/source.md](../shared/renovate/source.md)
+[Renovate configuration](../shared.md#renovate-configuration)

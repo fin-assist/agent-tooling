@@ -1,3 +1,4 @@
+<!-- GitHub repository 1428794655 at 0c9d3c37c25dfade2d81fba2b73a0af69401c547 -->
 # Instructions for code agents
 
 ## Critical rule: preserve production
@@ -52,9 +53,9 @@ and code comments only when it misrepresents behavior or makes it ambiguous.
 
 Go constant placement is not applicable to this repository's current non-Go code.
 
-[shared/review/skill-selection.md](../shared/review/skill-selection.md)
+[Review skill selection](../shared.md#review-skill-selection)
 
-[shared/review/complexity-and-safeguards.md](../shared/review/complexity-and-safeguards.md)
+[Mandatory review safeguards](../shared.md#mandatory-review-safeguards)
 
 ### Existing mandatory review passes
 
@@ -123,4 +124,9 @@ Bootstrap, branch protection, secret scope and activation remain separate owner 
 Only the verified and separately activated FIN-211 controller may merge eligible dependency PRs;
 ordinary PRs and release PRs still require the owner's explicit merge command.
 
-[shared/renovate/contracts-and-infra.md](../shared/renovate/contracts-and-infra.md)
+## Shared Renovate source (FIN-648)
+
+Controller code and regressions follow protected `fin-assist/go-ci/main`. Keep shared Actions refs on
+`refs/heads/main`. Local checks use the verified bootstrap. The controller reads consumer configuration
+as data and runs only the shared go-ci action in the main-only Environment. Never restore a local
+executable controller or run consumer code with its write token.

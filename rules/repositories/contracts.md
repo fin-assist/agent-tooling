@@ -1,3 +1,4 @@
+<!-- GitHub repository 1418924994 at 1321618291508ac307b5cdafb8834eb0419dfa51 -->
 # Instructions for code agents
 
 API contracts of «Понятные финансы» (B2C personal finance: OFX statement import from T-Bank, operations, analytics,
@@ -178,7 +179,17 @@ Test changes to the report with `python3 -m unittest discover -s scripts -p 'tes
 
 ## Writing Go code
 
-[shared/go/repeated-literals.md](../shared/go/repeated-literals.md)
+- **Repeated literals (FIN-421):** in Go code, all literals used in multiple places must be constants. If a literal is
+  used across layers, place its constant at the domain level; if used only within one layer, place it at that
+  layer. This owner rule includes technical values; it is not an exception for config or transport. Domain-level
+  constants carry values only and must not import outer-layer behavior. In layered services the domain level is
+  `internal/domain`; in a flat library it is the library's model/contract package. If no domain package exists,
+  introduce only the concrete value's domain owner when an actual cross-layer use requires it, not an empty
+  layer in advance. Different meanings get separate named constants even when their values coincide.
+  Tests keep independent expected constants derived from the contract, not aliases of the production constant,
+  so an accidental production-value change still fails. Generated output is changed through its source.
+  Review applies this rule to new and changed code; it does not demand refactoring unrelated existing
+  literals, and the existing codebase is not claimed to satisfy it.
 
 ## SQL construction in Go
 
@@ -234,13 +245,16 @@ Applies when handwritten Go code in this repository needs to build SQL queries.
 
 ## Code Review Rules
 
-[shared/review/skill-selection.md](../shared/review/skill-selection.md)
+[Review skill selection](../shared.md#review-skill-selection)
 
-[shared/review/complexity-and-safeguards.md](../shared/review/complexity-and-safeguards.md)
+[Mandatory review safeguards](../shared.md#mandatory-review-safeguards)
 
 ### Go constants (FIN-421)
 
-[shared/review/constants-api.md](../shared/review/constants-api.md)
+Check repeated literals and the layer owning each constant: reuse across layers belongs at the domain level;
+reuse within one layer belongs in that layer. Check the uses and imports, not just the declaration name.
+Use the domain definition and independent test expectations in Writing Go code above.
+Do not merge constants of different meanings merely because the values match, or demand unrelated legacy cleanup.
 
 ### Existing mandatory review passes
 
@@ -361,9 +375,12 @@ The decision of 13.10.2026 («Расширяемость» and «Нотация�
 
 ## Renovate automation
 
-[shared/renovate/required-check.md](../shared/renovate/required-check.md)
+FIN-448: the controller requires exactly one App15368 binding for every configured required context
+and explicit no-force/no-delete target protection before baseline writes. Conflicting or unknown PR
+mergeability blocks retry claims, quarantine and close at entry and final freshness checks; known
+nonconflicting blocked red CI may still receive its one retry. Preserve the stricter green merge guards.
 
-[shared/renovate/automation.md](../shared/renovate/automation.md)
+FIN-211: dependency-only Renovate PRs may be merged/closed by the reviewed `renovate-policy.yml` controller, after exact-head required CI and bot-only commit checks. Ordinary PRs and release-to-main PRs still require the owner. Do not enable native automerge or bypass protections. Preserve base policy in `renovate-base.json` (schedules, groups, allowed versions and manual Go upgrades); generated target/version approvals live on the separate `renovate-policy` branch. Failed exact values are isolated for explicit Dashboard approval; new values keep their original groups. AndroidX/Compose and mixed groups never auto-merge. See `docs/renovate-policy.md` for credentials, safeguards, bootstrap and verification.
 
 FIN-409 adds the all_time period/key and producer snapshots, covered monthly-chart actions and negotiated
 tile_group@2 sections. REST keeps tile_group@1 when supports is absent or its maximum is1. Reference fixtures
@@ -409,4 +426,9 @@ Analytics только компонует payload и принимает marker; 
 остаются FIN-418. После merge новый тег владельца и согласованная выкатка BSD/analytics/BFF до открытия PUT;
 старый overlay режим не поддерживается. Потребитель Android/mock — FIN-416, Temporal отдельно FIN-419.
 
-[shared/renovate/contracts-and-infra.md](../shared/renovate/contracts-and-infra.md)
+## Shared Renovate source (FIN-648)
+
+Controller code and regressions follow protected `fin-assist/go-ci/main`. Keep shared Actions refs on
+`refs/heads/main`. Local checks use the verified bootstrap. The controller reads consumer configuration
+as data and runs only the shared go-ci action in the main-only Environment. Never restore a local
+executable controller or run consumer code with its write token.

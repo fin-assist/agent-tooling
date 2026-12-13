@@ -1,22 +1,32 @@
+<!-- GitHub repository 1424426113 at 0e521fa54f29a9b34d74c3ed5855e6f615e5d7d2 -->
 # Instructions for code agents
 
 A Go service of «Понятные финансы» (B2C personal finance: OFX statement import from T-Bank, operations, analytics, LLM
 assistant), made from `fin-assist/go-service-template`. Read by Claude Code (through `CLAUDE.md`) and by Codex. This
 file is the orientation map: read it and `README.md` first, then open only what the task touches.
 
-## Keep this file current
-
-[shared/documentation/services.md](../shared/documentation/services.md)
+[Go service documentation](../shared.md#go-service-documentation)
 
 ## Where things are decided
 
-[shared/decisions/service-contracts.md](../shared/decisions/service-contracts.md)
+- Contracts: `fin-assist/contracts` — `docs/api.md` (REST), `docs/grpc-api.md` (services, call models, metadata,
+  errors, idempotency, outbox, transport), `docs/calc.md` (calculations), `proto/`. The service imports the generated
+  module `github.com/fin-assist/contracts/gen/go` (messages, gRPC, `finerr`) at a tag `gen/go/vX.Y.Z`. A service
+  never defines its own `.proto`, error codes or REST fields: a change goes to `contracts` first (its own FIN issue
+  and PR), then the service bumps the module.
 - Shared code: Go libraries made from `fin-assist/go-library-template` (FIN-118) — `go-identity`, `go-idempotency`,
   `go-outbox`, `go-tombstone`, `go-postgres` (FIN-195/FIN-253), `go-grpc`, `go-migrate`, `go-worker` (FIN-246).
   The service imports them at tagged versions and wires them in `internal/app` by the
   «Внедрение» section of their README; versions and compatibility — `docs/releasing.md` of the library template.
   Code that more than one service needs goes into a library (its own FIN issue), not into a copy here.
-[shared/decisions/architecture.md](../shared/decisions/architecture.md)
+- Architecture, MVP scope, product decisions: Confluence PF (https://finassist.atlassian.net/wiki/spaces/PF),
+  «Архитектура» (including «Миграции и доступ к БД» and «Репозитории и структура кода»). When the docs here and the
+  contracts differ, the contracts and the owner's latest decision win; say so in the PR.
+- Every change goes through a YouTrack issue (`FIN-<n>`, finassist.youtrack.cloud) referenced in the PR.
+- Mismatches between the contracts, Confluence and this repository are expected. Resolve them in favour of the
+  contracts and the owner's latest decision, say so in the PR, and propose (not impose) engineering changes; keep them
+  non-radical. The owner writes backend code himself and is strong in PostgreSQL: schemas and queries are proposed
+  with arguments, not decided for him.
 
 ## Repository map
 
@@ -70,31 +80,54 @@ primary Ping attempts and backoff and preserves earlier caller cancellation or d
 owned pools; pgx cleanup of an unresponsive established connection can take another fifteen seconds.
 Successful pools remain usable after startup. Request, readiness and migration timeouts are separate.
 
-[shared/repository/statement-and-template.md](../shared/repository/statement-and-template.md)
+Versions are in `go.mod` (Go toolchain included), `.github/workflows/ci.yml` and `common/versions.json` in the pinned shared CI source (golangci-lint), `compose.yaml`
+and `internal/testdb.DefaultImage` (PostgreSQL). Main pieces: grpc-go, protobuf, protovalidate, pgx v5, golang-migrate,
+prometheus client_golang, testcontainers-go, squawk; the fin-assist libraries above. A new dependency is named in
+the PR with why it is needed.
 
-[shared/build/go-toolchain.md](../shared/build/go-toolchain.md)
-[shared/build/docker.md](../shared/build/docker.md)
+## Build in an agent container
+
+- Go: the toolchain from `go.mod` is downloaded by `GOTOOLCHAIN=auto` (the default) on the first `go` command.
+- `fin-assist/*` modules come from git, not the proxy: `GOPRIVATE=github.com/fin-assist/*` (set by `Makefile`; export
+  it for plain `go` commands).
+- Docker is usually absent in an agent container, so testcontainers cannot start PostgreSQL. Run a local server and
+  point the tests at it: `TEST_DATABASE_URL='postgres://postgres@localhost:<port>/postgres?sslmode=disable' make test`.
+  Without either, integration tests are skipped locally and fail in CI (`CI` set) — a skip is not a pass.
 - `make lint` runs the pinned golangci-lint through `go run`; no separate install.
-[shared/build/service-coverage.md](../shared/build/service-coverage.md)
+- `make cover` (or `go test -coverpkg=./... -coverprofile=cover.out ./...`) needs the `covdata` tool, which a
+  toolchain downloaded by `GOTOOLCHAIN` lacks ("no such tool covdata"): build it once with
+  `T=$(go env GOTOOLDIR); chmod u+w "$T"; go build -o "$T/covdata" cmd/covdata`.
+- The image needs Docker; without it say in the PR that the image was built only by the CI job `image`.
 - Every test or lint run gets a timeout (`timeout 600 make test` or the tool's own): a hung run blocks the session.
 - A local `serve` for a smoke check: `ENV=dev AUTH_MODE=insecure-dev SERVICE_NAME=service DB_PRIMARY_DSN=… make run`;
   `/readyz` on `HTTP_ADDR` answers when the database does.
 
-## Principles
-
-Priorities when they pull apart, in this order:
-
-[shared/principles/priorities.md](../shared/principles/priorities.md)
-
-[shared/principles/services.md](../shared/principles/services.md)
+[Go service principles](../shared.md#go-service-principles)
 
 ## Writing code
 
-[shared/go/repeated-literals.md](../shared/go/repeated-literals.md)
+- **Repeated literals (FIN-421):** in Go code, all literals used in multiple places must be constants. If a literal is
+  used across layers, place its constant at the domain level; if used only within one layer, place it at that
+  layer. This owner rule includes technical values; it is not an exception for config or transport. Domain-level
+  constants carry values only and must not import outer-layer behavior. In layered services the domain level is
+  `internal/domain`; in a flat library it is the library's model/contract package. If no domain package exists,
+  introduce only the concrete value's domain owner when an actual cross-layer use requires it, not an empty
+  layer in advance. Different meanings get separate named constants even when their values coincide.
+  Tests keep independent expected constants derived from the contract, not aliases of the production constant,
+  so an accidental production-value change still fails. Generated output is changed through its source.
+  Review applies this rule to new and changed code; it does not demand refactoring unrelated existing
+  literals, and the existing codebase is not claimed to satisfy it.
 
-[shared/go/service-language.md](../shared/go/service-language.md)
-[shared/go/layers.md](../shared/go/layers.md)
-[shared/go/service-errors.md](../shared/go/service-errors.md)
+- Code, comments, identifiers, commit messages — English. `docs/*.md`, `README.md`, PR title and description —
+  Russian. Comments where the logic is not obvious; a doc comment on every exported identifier.
+- Layers: `domain` ← `<feature>` ← adapters ← `cmd`. A usecase declares the interface it needs (consumer side) and
+  never imports an adapter, pgx or gRPC; a handler converts messages and calls a usecase; `wire()` connects them.
+- Errors to callers: only `finerr` constructors (`finerr.NotFound()`, `finerr.LimitExceeded(resetsAt)`).
+  `status.Error`, `status.New`, `errdetails.ErrorInfo` are forbidden by the linter; an internal refusal is a bare
+  code through `bare()` in the server package. A new client reaction needs a new code in `contracts` first. A
+  handler may return a `finerr` error wrapped with `%w` or any other error: the interceptor sends the caller the
+  unwrapped status or a bare `INTERNAL` (`CANCELLED` / `DEADLINE_EXCEEDED` for context errors) and logs the
+  original, so no text of a wrapped error leaves the process (the tagged `go-grpc/server` contract linked from `docs/server.md`).
 - FIN-225 uses tagged contracts/gen/go v0.5.0. Permission to repeat the original RPC is chosen at the
   actual usecase/refusal phase, independently of HTTP/gRPC status, reason, text and severity. Preserve
   that explicit advice when mapping the domain error with finerr.WithRequestRetryInfo; do not reuse
@@ -103,7 +136,9 @@ Priorities when they pull apart, in this order:
   Nested failed-result Status uses finerr.NewResultStatus/DecodeResultStatus and stays separate from
   transport failure and new-operation permission. Never add a business RPC, reason allowlist or
   fallback action to this template merely to demonstrate the common mechanism. See docs/server.md.
-[shared/go/identity.md](../shared/go/identity.md)
+- Identity: the user of a user call is `reqctx.UserID(ctx)` (the verified `sub`), never a request field; a system
+  call takes `user_id` from the request. Every new method gets its row in `AccessPolicy()`, copied from
+  grpc-api.md 3.3; the server does not start without it.
 - Constraint errors (FIN-195): go-postgres owns the transaction mechanism. Adapters define one
   operation-specific mapper on the outer RunMapped, matching both SQLSTATE and constraint name;
   usecases see only domain errors and translate them with finerr per the method contract. Never
@@ -113,7 +148,13 @@ Priorities when they pull apart, in this order:
 - Database: SQL with parameters only (`$1`), table and column names are constants. A usecase opens the transaction
   with `db.Run`; repositories take `db.Writer(ctx)` / `db.Reader(ctx)`; no calls to other services inside `Run`.
   Migrations follow `docs/migrations.md` (two releases for an incompatible change, `CONCURRENTLY` alone in a file).
-[shared/go/sql-construction.md](../shared/go/sql-construction.md)
+- **SQL construction:** write fixed-structure queries as plain SQL with parameters (`$1`, `$2`, … for
+  PostgreSQL). Use [Squirrel](https://github.com/Masterminds/squirrel) (`github.com/Masterminds/squirrel`) only
+  when assembling a query dynamically, such as optional predicates or varying column lists. Changing argument
+  values alone does not make a query dynamic. This limited use is an approved exception to "standard library
+  first". Parameterize values; keep identifiers and structural fragments constant or from an explicit allowlist.
+  Use `PlaceholderFormat(sq.Dollar)` for PostgreSQL builders. If a dynamic query cannot be expressed by the
+  builder, explain the limitation beside its manual construction and preserve parameterization.
 - No validation or logic in the schema (FIN-194, `docs/migrations.md` «Что можно в схеме»): allowed are `PRIMARY KEY`,
   `UNIQUE`, `FOREIGN KEY` with any `ON DELETE` / `ON UPDATE` action (`SET DEFAULT` included), `NOT NULL`, `DEFAULT`,
   indexes (unique, partial and expression ones included) and generated columns `GENERATED ALWAYS AS (…) STORED` (a
@@ -131,22 +172,60 @@ Priorities when they pull apart, in this order:
   integration test with two concurrent writers on PostgreSQL covers it.
 - Clients of other services: `client.Dial` with `Retry` listing only reads and methods idempotent by construction;
   the context carries the deadline.
-[shared/go/service-time.md](../shared/go/service-time.md)
-[shared/go/money.md](../shared/go/money.md)
+- Time: "now" in business logic comes from an injected clock (`func() time.Time` or an interface passed by `wire()`),
+  never `time.Now()` inside a usecase or repository query: tests pin the date, and month and year boundaries must be
+  testable. Calendar days and months are computed in the user's profile time zone (grpc-api.md 8), never in
+  `time.Local` or the server's zone; `now()` in SQL only for technical columns (`created_at`, outbox schedule).
+  Durations for metrics and timeouts may use `time.Now()` / `time.Since`.
+- Money: integer minor units (`int64`, `_minor`), never floats; the sign follows the contract.
+- Tolerance of what the service does not know yet: an enum value of another service it does not know (newer
+  producer) follows the rule of that field in grpc-api.md 8 — hide the field or fail the call with an alert — never
+  a panic or a silent default that changes meaning; an unknown field is ignored (protobuf does it). A new enum
+  value or error metadata key follows the rollout order of grpc-api.md 5.1 and 8.
+- Dev-only hooks — `AUTH_MODE=insecure-dev`, dev verifiers and tokens, reflection, test helpers — stay unreachable
+  outside `ENV=dev`: config rejects them, and code must not add another way around it.
+- Logs: `slog` `*Context` methods; no tokens, DSNs, statement contents or assistant dialogue in logs or errors.
+  The debug log of a request masks `token` fields and clears every `bytes` field; other personal data in a
+  request is logged at `debug` as is. Metric labels: bounded values only — never `user_id`, an operation ID or
+  free text.
+- Document in moderation: a doc comment on exported identifiers of packages others use, comments where the logic is
+  not obvious (accounting rules, idempotency, locks, transaction boundaries), not on every function.
 
 ## Tests
 
-[shared/tests/service-scope.md](../shared/tests/service-scope.md)
+Every change comes with its automated tests in the same PR — not in a follow-up. Three levels, each mandatory:
+
+- **Unit tests — all new code.** Every new or changed function or method with logic (domain rules, usecases,
+  mappers, validation, config, helpers, interceptors) has unit tests in its package: no database, no network, fakes
+  of the interfaces the code declares; the main path and every branch and error the code handles.
 - **Integration tests — all new functionality.** Every new or changed behaviour is tested against its real
   dependencies: repositories, migrations, transactions and locks against PostgreSQL (service internal/testdb
   selecting PG18, public migratetest.DSN(t, adminDSN) creating a database), not mocks of pgx — the SQL itself is what is tested; clients of other services against a fake gRPC server on bufconn
   (retries, deadlines, metadata); jobs and the outbox through a real run. Every migration passes up → down → up
   (`migrations/migrations_test.go`).
-[shared/tests/service-api.md](../shared/tests/service-api.md)
+- **API tests — all new functionality.** Every new or changed RPC is tested through the service's API as a caller
+  sees it: `apitest.Start(t)` runs the whole assembly (`internal/app`: interceptors, access table, handlers,
+  PostgreSQL with migrations) and the test calls it with the generated client as `bank-bff` (`apitest.User`) or
+  another service (`apitest.Caller`). Assert the status code, `ErrorInfo.reason` (`apitest.Reason`) and metadata, and
+  the response fields against the contract — not the message text. Cover the main path, every error the contract
+  lists for the method, a foreign caller, another user's object and a deleted user.
+- **API tests in `bank-bff` — every REST endpoint.** `bank-bff` is covered by API tests too, at its own API — the
+  REST of `openapi.yaml` the mobile client calls: a real HTTP request to the `bank-bff` handler (`httptest`), the
+  services behind it played by fake gRPC servers on bufconn that answer with success and with each registry error.
+  Every response is validated against `openapi.yaml` (kin-openapi), and the test asserts the HTTP status,
+  `error.code`, `details[]`, headers (`Retry-After`, `Idempotency-Key` handling) and SSE events — the main path, every
+  error `docs/api.md` lists for the endpoint (including the translation of each `reason` by `finerr.ToREST` and an
+  unknown one into 500), a missing or bad token, a missing `Idempotency-Key`, a body that fails the schema, an
+  unsupported client version. Every operation of `openapi.yaml` that `bank-bff` serves has at least one API test.
 
 Also:
 
-[shared/tests/service-bug-fixes.md](../shared/tests/service-bug-fixes.md)
+- A bug fix comes with a test that fails without the fix and reproduces the reported case, at the lowest level that
+  shows it, plus an API test when the caller saw the bug.
+- Security-relevant behaviour (foreign caller, another user's object, deleted user, consent gates, hostile input)
+  has negative tests: what must not happen is asserted — the handler did not run, no row was written, nothing leaked.
+- Tests assert behaviour; a test that only executes lines or asserts on a fake it set up itself is not coverage.
+  Run with `-race`; no sleeps for synchronisation — wait on a channel or a condition with a deadline.
 - Each suite independently requires at least 80% Go statements of the entire module (FIN-238), checked by
   pinned `go-test-coverage v2.23.0`. The owner's accepted rounding permits 79.95% to display/pass as 80.0%.
   Unit, integration and API instrument the identical `./...`, including generated code and `.go` test helpers;
@@ -168,7 +247,12 @@ CI (table in `README.md`): `go mod tidy` clean, `go vet`, `go test -race` with P
 golangci-lint, image build, and on PRs the migration checks (existing files unchanged, squawk on new ones). Run
 `make test` (or `make cover`) and `make lint` before pushing.
 
-[shared/checks/service-scripts.md](../shared/checks/service-scripts.md)
+`make test` and CI also run the Python script tests and check CHANGELOG format. Service releases follow
+`docs/releasing.md`: prepare a dated version section in a reviewed PR, wait for post-merge CI, then the owner
+pushes the tag. Agents never create, move or delete version tags. Release publishes GitHub metadata only;
+image publication and deployment remain separate. Existing releases are preserved after validating the tag.
+
+### Coverage reports (FIN-238)
 
 `make collect-unit`, `collect-integration`, `collect-api` each run `go test -json -race -count=1 -timeout=8m`
 over `./...` with `-coverpkg=./...` and a suite-specific name selector (`^(Test|Fuzz)<Suite>`). `unit.out`, `integration.out`, `api.out`
@@ -180,50 +264,69 @@ at job level. The linked private broker run summary and coverage artifact expose
 and breakdowns. No PR write permission is needed; fork PRs fail closed before private execution. Coverage/inventory regressions and threshold rounding live in the pinned source's
 common/tests/test_quality.py and run in source CI. Local Python tests check consumer wiring (Python 3.11+).
 
-## Workflow
-
-[shared/workflow/service-branches.md](../shared/workflow/service-branches.md)
-- After the PR is open and all planned changes are pushed, request a review with one PR comment in Russian addressed
-  to both reviewers; it starts with `@codex @claude`:
-
-[shared/workflow/service-request.md](../shared/workflow/service-request.md)
-
-[shared/workflow/review-integrations.md](../shared/workflow/review-integrations.md)
-<!-- local-only -->
-[shared/workflow/service-review.md](../shared/workflow/service-review.md)
-[shared/workflow/waiting.md](../shared/workflow/waiting.md)
-- Address findings in follow-up commits on the same branch, reply in the thread and resolve it, then request a
-  review again. Agents never merge a PR; the owner does.
+[Go service workflow](../shared.md#go-service-workflow)
+[Go service review requests](../shared.md#go-service-review-requests)
+[Review follow-up](../shared.md#review-follow-up)
 
 ## Code Review Rules
 
-[shared/review/skill-selection.md](../shared/review/skill-selection.md)
+[Review skill selection](../shared.md#review-skill-selection)
 
-[shared/review/postgres-efficiency.md](../shared/review/postgres-efficiency.md)
+[PostgreSQL review](../shared.md#postgresql-review)
 
-[shared/review/complexity-and-safeguards.md](../shared/review/complexity-and-safeguards.md)
+[Mandatory review safeguards](../shared.md#mandatory-review-safeguards)
 
-### Go constants (FIN-421)
-
-[shared/review/constants-go.md](../shared/review/constants-go.md)
+[Go constants in review](../shared.md#go-constants-in-review)
 
 ### Existing mandatory review passes
 
-[shared/review/service-readers.md](../shared/review/service-readers.md)
+Read by `@claude` (through `CLAUDE.md`) and by the Codex integration, which looks for the `Code Review Rules` heading. Two areas get a
+dedicated pass on every PR: Security and Tests.
 
 ### General
 
 - Write all review comments in Russian (summary and inline). Identifiers and quotes stay as they are.
-[shared/review/service-findings.md](../shared/review/service-findings.md)
+- Report only verified problems with a concrete failure scenario: which caller, request or data, what goes wrong.
+  Skip style nits, naming preferences and wording of comments and docs unless the text misstates the behaviour.
+- Weigh findings by the priorities of «Principles»: missing tests first, then clarity, then security beyond the
+  mandatory rules, then performance; a performance finding needs a measurement or an evident cost (an N+1, an
+  unbounded load), not a guess.
+- Post each finding as an inline comment on the changed line. The summary lists what was checked, with a
+  «Безопасность» part and a «Тесты» part; «not affected» is a valid answer, with one line why.
+- Check that the PR references its YouTrack issue and updates `README.md`, this file and `docs/` when it changes
+  what they describe.
 
 ### Security
 
-[shared/review/service-security.md](../shared/review/service-security.md)
-[shared/review/secrets.md](../shared/review/secrets.md)
-[shared/review/sql.md](../shared/review/sql.md)
-[shared/review/consent.md](../shared/review/consent.md)
+The service handles a user's bank operations, phone number, statement files and assistant dialogue (personal data
+under 152-ФЗ). A finding names what leaks or breaks and how a client, another user or a compromised service gets to
+it. Check:
+
+- Object access: every query by an object ID is scoped by the user (`WHERE user_id = $n` with the user from
+  `reqctx.UserID` or the system call's `user_id`); another user's object gives `NOT_FOUND`, not its data or a
+  different error that confirms it exists (IDOR / BOLA).
+- Identity: the user never comes from a request field in a user call; a new method has its row in `AccessPolicy()`
+  matching grpc-api.md 3.3 (callers and model); hints `x-client-ip`, `x-client-version`, `x-read-primary` are used
+  only as the server package sets them; `x-client-version` never decides access or limits.
+- Errors: client-facing errors only through `finerr`; `status.message`, `error` details and logs contain no SQL,
+  stack traces, tokens, DSNs or other users' data; an internal refusal is a bare code.
+- Secrets: tokens and DSNs only in headers, files or `*_FILE` variables, never in logs, metric labels, URLs or error
+  texts; the masking list in `docs/server.md` covers new secret metadata or fields.
+- SQL: parameters only; nothing from a request selects a table, column, `ORDER BY` fragment or file path.
+- Untrusted input: bounds come from protovalidate annotations in `contracts`; a handler that reads a size, count or
+  page relies on them or checks itself; long-running or costly work (file parsing, LLM, calls, SMS) has a limit
+  and a deadline.
+- Transactions: an effect and its idempotency record or outbox row are written in one `db.Run`; no external call
+  inside `Run`; a deleted user's data is not written back (tombstone).
+- Clients: no user token forwarded to another service; retries only for reads and idempotent methods.
+- Consent: a service that sends user data to the LLM checks the assistant consent first; an account is created only
+  after the personal data consent; revoking a consent or deleting the account removes data as the contract says.
 - Dev and test hooks (`insecure-dev`, dev verifiers, reflection, fixtures) cannot be enabled in `stage` or `prod`.
-[shared/review/uploads.md](../shared/review/uploads.md)
+- Statement files and other uploads: size, element count and nesting depth are bounded; OFX 2.x (XML) is parsed with
+  DTD and external entities disabled; a hostile file ends in a handled error, not a panic, a hang or memory growth.
+- Trust boundaries: limits, quotas and permissions are enforced here, never left to the client or to `bank-bff`
+  alone; `x-client-version` never decides access.
+- Secrets in the repository: no real keys, tokens or DSNs with passwords (compose uses throwaway local ones).
 - New dependencies: flag a new library that gets network, storage or data access, so the owner decides on it.
 
 ### Tests
@@ -232,23 +335,56 @@ The criterion is not a percentage of lines but whether the use cases of the chan
 three independent total80 statements targets in Tests is the author's minimum, and meeting it does not settle this check. For
 each behaviour the PR adds or changes:
 
-[shared/review/service-use-cases.md](../shared/review/service-use-cases.md)
+1. List its use cases from the code, the contract and the issue: the main path; alternative paths; every error a
+   caller can reach (validation, not found, another user's object, consent missing, limit exceeded, a peer
+   `UNAVAILABLE`, a database error, a cancelled context or an expired deadline); boundary values (zero, negative and
+   very large amounts, dates at day, month and year boundaries, time zones, empty and maximal lists, long texts);
+   repeated and concurrent calls (an idempotent retry with the same key, two writers at once); a deleted user.
+2. Map each case to the test that covers it and check all three levels of Tests above: new code without a unit test,
+   new functionality without an integration test or without an API test is a finding.
+3. Post a finding for an uncovered case only when it is reachable in the changed code and its behaviour is added or
+   changed by the PR; name the concrete case and the layer that should cover it. The list in step 1 is a prompt, not
+   a checklist to report item by item; a case not worth a test is fine when the PR says why.
+
+Also check that a test would fail if its case broke, that a bug fix's test reproduces the reported case, that every
+migration passes up → down → up (an irreversible step marked as `docs/migrations.md` says), and that
+security-relevant behaviour has negative tests.
+
+### Consistency
+
+- Field meanings, error codes, limits and call models match `fin-assist/contracts`; a deviation is stated in the PR.
+- Names follow the existing ones; no second way to do what a package here already does (transactions, clients,
+  config, logging).
+- No framework, ORM or DI container; a new third-party dependency where the standard library would do is a finding.
+- SOLID: business rules outside usecases, an interface declared by its implementation instead of its consumer, a
+  usecase importing an adapter, or a fake that behaves unlike the real implementation is a finding.
+- Metric labels stay bounded; a new metric has a help text and is listed in `docs/server.md`.
 
 ### Checklist
 
-[shared/review/service-checklist.md](../shared/review/service-checklist.md)
+- New code has unit tests; new functionality has integration tests and API tests (`apitest`), see Tests.
+- In `bank-bff`, a new or changed REST endpoint has API tests over HTTP with responses validated against
+  `openapi.yaml`.
+- A new gRPC method has its row in `AccessPolicy()` matching grpc-api.md 3.3.
 - A new client-facing error goes through `finerr`; a new reason or metadata key exists in `contracts` first.
-[shared/review/object-access.md](../shared/review/object-access.md)
-[shared/review/service-migrations.md](../shared/review/service-migrations.md)
+- A new query by object ID is scoped by the user and has a test with another user's ID.
+- A new effect with an idempotency record or an outbox row is written in one `db.Run`, and a retry test shows it is
+  not applied twice.
+- A new migration follows `docs/migrations.md` and passes squawk and up → down → up; it adds no `CHECK`, `EXCLUDE`,
+  trigger, stored function or procedure, or domain with constraints (FIN-194; indexes, expression ones included, and
+  generated columns are allowed), and the invariant it would have expressed is checked in code with a test.
 - A new metric has bounded labels and is listed in `docs/server.md`; a new setting is declared in `Vars` and the
   tables of `docs/config.md` are regenerated, not edited by hand.
 - All three suites execute without skips and independently meet total80; uncovered reachable behaviours remain review findings.
 
 ## Renovate automation
 
-[shared/renovate/required-check.md](../shared/renovate/required-check.md)
+FIN-448: the controller requires exactly one App15368 binding for every configured required context
+and explicit no-force/no-delete target protection before baseline writes. Conflicting or unknown PR
+mergeability blocks retry claims, quarantine and close at entry and final freshness checks; known
+nonconflicting blocked red CI may still receive its one retry. Preserve the stricter green merge guards.
 
-[shared/renovate/automation.md](../shared/renovate/automation.md)
+FIN-211: dependency-only Renovate PRs may be merged/closed by the reviewed `renovate-policy.yml` controller, after exact-head required CI and bot-only commit checks. Ordinary PRs and release-to-main PRs still require the owner. Do not enable native automerge or bypass protections. Preserve base policy in `renovate-base.json` (schedules, groups, allowed versions and manual Go upgrades); generated target/version approvals live on the separate `renovate-policy` branch. Failed exact values are isolated for explicit Dashboard approval; new values keep their original groups. AndroidX/Compose and mixed groups never auto-merge. See `docs/renovate-policy.md` for credentials, safeguards, bootstrap and verification.
 
 ## Stage artifacts (FIN-148)
 
@@ -274,12 +410,10 @@ private dependency access. Before a visibility change, separately remove histori
 artifacts/cache containing private inputs or binaries; changing this workflow does not remove them.
 To repeat a run locally, set `FINASSIST_CI_REVISION` to its reported source SHA.
 
-[shared/ci/lint.md](../shared/ci/lint.md)
+`.finassist-ci.json` declares the lint profile and overrides. CI uses protected `go-ci/main` and records the resolved SHA for each run. `make lint`, `make fmt`, `make lint-config` and `make lint-migrations BASE_REF=origin/main` resolve that source with `scripts/common_ci.py`; generated linter configs live in ignored `.finassist-ci/generated/`. Do not restore copied root linter configs. Preserve coverage/test/API/security gates and the bank-statement-data-only smallint exception. Review and revert shared CI changes in go-ci PRs. Details: https://github.com/fin-assist/go-ci/blob/main/docs/shared-go-ci.md.
 
 The service template is a consumer only. Shared workflows/configs/tests live in fin-assist/go-ci; do not copy them back here. A revert in go-ci restores the previous shared behavior for subsequent runs.
 
-## Shared Renovate source (FIN-456)
+[Renovate configuration](../shared.md#renovate-configuration)
 
-[shared/renovate/source.md](../shared/renovate/source.md)
-
-[shared/ci/service-tooling.md](../shared/ci/service-tooling.md)
+[Go service tooling](../shared.md#go-service-tooling)

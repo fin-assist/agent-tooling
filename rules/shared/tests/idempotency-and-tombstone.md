@@ -1,1 +1,0 @@
-- The measurable check is independent unit/integration/API coverage: at least 80% statements of the same production package inventory, excluding only the owner-approved internal/pgtest helper. See FIN-243 coverage policy below; meaningful scenarios remain the review criterion.

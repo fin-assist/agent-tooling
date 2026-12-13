@@ -1,7 +1,5 @@
-"""Reconstruct the public portion of each AGENTS.md in memory, offline."""
+"""Check repository instructions in memory, without fetching or writing files."""
 
-from hashlib import sha256
-import json
 from pathlib import Path
 import re
 import unittest
@@ -11,104 +9,87 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 RULES = ROOT / "rules"
-LINK = re.compile(rb"(?m)^\[shared/([a-z0-9-]+/[a-z0-9-]+\.md)\]\(\.\./shared/\1\)\n")
+SOURCE = re.compile(rb"<!-- GitHub repository ([1-9][0-9]*) at [0-9a-f]{40} -->\n")
+LINK = re.compile(rb"(?m)^\[([^\]\n]+)\]\(\.\./shared\.md#([a-z0-9-]+)\)\n")
 LOCAL = b"<!-- local-only -->\n"
 
 
-def unique_keys(pairs):
-    result = dict(pairs)
-    if len(result) != len(pairs):
-        raise ValueError("Duplicate key in rules catalog")
+def sections(text):
+    """The level-one headings name the sections. All lower headings belong to the rules."""
+    result = {}
+    if not text.startswith(b"# ") or b"shared.md" in text:
+        raise ValueError("Expected standalone shared rules")
+    for block in re.split(rb"(?m)^# ", text)[1:]:
+        title, _, body = block.partition(b"\n\n")
+        key = title.lower().replace(b" ", b"-")
+        if not re.fullmatch(rb"[a-z0-9]+(?:-[a-z0-9]+)*", key) or key in result or not body.strip():
+            raise ValueError(f"Invalid, empty or duplicate section {title!r}")
+        result[key] = body.rstrip(b"\n") + b"\n"
     return result
 
 
-def sources(folder, pattern):
-    directory = RULES / folder
-    if RULES.is_symlink() or directory.is_symlink():
-        raise ValueError(f"Unexpected symlink in {directory}")
-    files = {}
-    for path in directory.rglob("*"):
-        if path.is_symlink():
-            raise ValueError(f"Unexpected symlink at {path}")
-        if path.is_dir():
-            continue
-        name = path.relative_to(directory).as_posix()
-        if not path.is_file() or not re.fullmatch(pattern, name):
-            raise ValueError(f"Unexpected source {name}")
-        files[name] = path.read_bytes()
-    return files
-
-
-def assemble(page, fragments):
-    # Look up a single level of links in the inventory. Never open a link as a path.
+def assemble(page, shared):
     def include(match):
-        key = match[1].decode("ascii")
-        if key not in fragments:
-            raise ValueError(f"Missing rule fragment {key}")
-        return fragments[key]
+        title, key = match.groups()
+        if key not in shared or title.lower().replace(b" ", b"-") != key:
+            raise ValueError(f"Invalid shared rule link {key!r}")
+        return shared[key]
 
     result = LINK.sub(include, page)
-    if b"[shared/" in result or b"../shared/" in result:
-        raise ValueError("Malformed or nested rule link")
-    if result.splitlines(keepends=True).count(LOCAL) != 1:
-        raise ValueError("Expected one local section")
+    if b"shared.md" in result or result.splitlines(keepends=True).count(LOCAL) != 1:
+        raise ValueError("Unresolved rule link or missing/duplicate local section")
     return result
 
 
 class TestRuleSources(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.pages = sources("repositories", r"[a-z0-9-]+\.md")
-        cls.fragments = sources("shared", r"[a-z0-9-]+/[a-z0-9-]+\.md")
+        directory = RULES / "repositories"
+        path = RULES / "shared.md"
+        if any(p.is_symlink() for p in (RULES, directory, path)):
+            raise ValueError("Unexpected symlink in rule sources")
+        cls.shared = sections(path.read_bytes())
+        cls.pages = {}
+        for path in directory.iterdir():
+            if path.is_symlink() or not re.fullmatch(r"[a-z0-9-]+\.md", path.name):
+                raise ValueError(f"Unexpected source {path}")
+            cls.pages[path.stem] = path.read_bytes()
 
-    def test_inventory_and_checksums(self):
-        path = RULES / "repositories.json"
-        self.assertFalse(path.is_symlink())
-        catalog = json.loads(path.read_bytes(), object_pairs_hook=unique_keys)
+    def test_inventory_and_review_rules(self):
         skills = yaml.safe_load((ROOT / "skills/repositories.yml").read_bytes())
-        self.assertEqual(set(catalog), set(skills["repositories"]))
-        self.assertCountEqual(self.pages.keys(), [v["repository"] + ".md" for v in catalog.values()])
-        for repo_id, item in catalog.items():
-            with self.subTest(repository=repo_id):
-                self.assertEqual(set(item), {"repository", "revision", "sha256"})
-                self.assertRegex(item["revision"], r"^[0-9a-f]{40}\Z")
-                data = assemble(self.pages[item["repository"] + ".md"], self.fragments)
-                self.assertIn("## Code Review Rules", data.decode("utf-8").splitlines())
-                self.assertEqual(sha256(data).hexdigest(), item["sha256"])
+        ids = []
+        for name, text in self.pages.items():
+            with self.subTest(repository=name):
+                source = SOURCE.match(text)
+                self.assertIsNotNone(source)
+                ids.append(source[1].decode("ascii"))
+                result = assemble(text[source.end():], self.shared).decode("utf-8").splitlines()
+                self.assertEqual(result.count("## Code Review Rules"), 1)
+                if name not in {"go-bff-template", "plainfin-cli"}:
+                    self.assertEqual(result.count("### Skill selection before review (FIN-421)"), 1)
+                    self.assertEqual(result.count("### Minimum sufficient complexity (FIN-421)"), 1)
+        self.assertCountEqual(ids, skills["repositories"].keys())
 
-    def test_shared_fragments(self):
-        self.assertEqual(len(set(self.fragments.values())), len(self.fragments))
-        references = {name: set(LINK.findall(page)) for name, page in self.pages.items()}
-        for key, data in self.fragments.items():
-            with self.subTest(fragment=key):
-                self.assertTrue(data.strip() and data.endswith(b"\n"))
-                self.assertNotIn(LOCAL, data)
-                self.assertGreaterEqual(sum(key.encode() in refs for refs in references.values()), 2)
+    def test_shared_sections(self):
+        usage = {key: set() for key in self.shared}
+        for name, text in self.pages.items():
+            for _, key in LINK.findall(text):
+                self.assertNotIn(name, usage[key])
+                usage[key].add(name)
+        for key, names in usage.items():
+            self.assertGreaterEqual(len(names), 2, key)
 
-    def test_changes_and_rollback(self):
-        def snapshot(pages, fragments):
-            return {name: assemble(page, fragments) for name, page in pages.items()}
+    def test_shared_edit_only_affects_subscribers(self):
+        key = b"review-skill-selection"
+        edited = {**self.shared, key: self.shared[key] + b"Update\n"}
+        changed = {n for n, p in self.pages.items() if assemble(p, self.shared) != assemble(p, edited)}
+        self.assertEqual(changed, self.pages.keys() - {"go-bff-template", "plainfin-cli"})
 
-        original = snapshot(self.pages, self.fragments)
-        key = "review/skill-selection.md"
-        changed = snapshot(self.pages, {**self.fragments, key: self.fragments[key] + b"Update\n"})
-        affected = {name for name, page in self.pages.items() if key.encode() in LINK.findall(page)}
-        self.assertTrue(affected and affected < self.pages.keys())
-        self.assertEqual({name for name in changed if changed[name] != original[name]}, affected)
-
-        page = "go-grpc.md"
-        changed = snapshot({**self.pages, page: self.pages[page] + b"Update\n"}, self.fragments)
-        self.assertEqual({name for name in changed if changed[name] != original[name]}, {page})
-        self.assertEqual(snapshot(self.pages, self.fragments), original)
-
-    def test_incomplete_or_indirect_sources_fail(self):
-        link = b"[shared/topic/a.md](../shared/topic/a.md)\n"
-        for page, fragments in (
-            (link + LOCAL, {}),
-            (link + LOCAL, {"topic/a.md": link}),
-            (link.replace(b"../shared/", b"../../") + LOCAL, {"topic/a.md": b"Rule\n"}),
-            (b"No local section\n", {}),
-            (LOCAL * 2, {}),
-        ):
-            with self.subTest(page=page), self.assertRaises(ValueError):
-                assemble(page, fragments)
+    def test_invalid_sources_fail(self):
+        for text in (b"# A\n\n", b"# A\n\none\n# A\n\ntwo\n", b"# A\n\n[a](../shared.md#a)\n"):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                sections(text)
+        for link in (b"[A](../shared.md#missing)\n", b"[B](../shared.md#a)\n",
+                     b"[A](../../shared.md#a)\n", LOCAL):
+            with self.subTest(link=link), self.assertRaises(ValueError):
+                assemble(link + LOCAL, {b"a": b"Rule\n"})
