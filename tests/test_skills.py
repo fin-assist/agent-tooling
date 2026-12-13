@@ -100,6 +100,11 @@ class TestSnapshot(unittest.TestCase):
                 skill = self.manifest["skills"][name]
                 self.assertEqual(skill["license"], "MIT")
                 self.assertEqual(skill["intermediary_ref"], "#/skills/code-review-and-quality/intermediary")
+                source = self.manifest
+                for field in skill["intermediary_ref"][2:].split("/"):
+                    source = source[field]
+                self.assertEqual(source["package"], "engineering-suite@openai-curated-remote")
+                self.assertEqual(source["version"], "1.1.1")
                 notices = {
                     "licenses/addyosmani-MIT.txt": "LICENSE",
                     "licenses/engineering-suite-MIT.txt": "ENGINEERING-SUITE-LICENSE.txt",

@@ -24,7 +24,8 @@
         "vendor/observability-and-instrumentation/SKILL.md",
         "vendor/observability-and-instrumentation/references/observability-checklist.md"
       ],
-      "intermediary_ref": "#/skills/code-review-and-quality/intermediary"
+      "intermediary_ref": "#/skills/code-review-and-quality/intermediary",
+      "review_note": "Tail sampling can retain all error traces only if all reach the sampler. Earlier head sampling may discard them. Applies to the guide and checklist."
     },
     "security-and-hardening": {
       "url": "https://github.com/addyosmani/agent-skills",
