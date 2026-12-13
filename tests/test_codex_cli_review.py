@@ -344,6 +344,21 @@ class TestSharedMaterials(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Invalid repository"):
                 source_prompt(self.pull, [], "", base)
 
+    def test_missing_profile_requires_an_intact_directory(self):
+        from codex_cli_review import repository_rules
+
+        with tempfile.TemporaryDirectory() as directory, patch("codex_cli_review.ROOT", Path(directory)):
+            profiles = Path(directory) / "rules/repositories"
+            profiles.parent.mkdir()
+            with self.assertRaisesRegex(ValueError, "rules/repositories"):
+                repository_rules()
+            profiles.symlink_to(profiles.parent)
+            with self.assertRaisesRegex(ValueError, "rules/repositories"):
+                repository_rules()
+            profiles.unlink()
+            profiles.mkdir()
+            self.assertIsNone(repository_rules())
+
     def test_repository_identity_and_missing_sources_fail_closed(self):
         for name, repo_id in (("go-ci", "1466483276"), ("go-ci", ""), ("../go-ci", "1436974551")):
             with self.subTest(name=name, repo_id=repo_id), patch.dict(os.environ, {

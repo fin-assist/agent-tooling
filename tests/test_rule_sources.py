@@ -34,6 +34,7 @@ class TestRuleSources(unittest.TestCase):
 
     def test_inventory_and_review_rules(self):
         ids = []
+        standard_profiles = 0
         for name, text in self.pages.items():
             with self.subTest(repository=name):
                 source = RULE_SOURCE.match(text)
@@ -41,10 +42,16 @@ class TestRuleSources(unittest.TestCase):
                 ids.append(source[1])
                 result = active_headings(assemble_rules(text[source.end():], self.shared))
                 self.assertEqual(result.count("## Code Review Rules"), 1)
-                if "review-skill-selection" in rule_links(text):
+                links = rule_links(text)
+                if links:
+                    standard_profiles += 1
+                    self.assertIn("review-skill-selection", links)
+                    self.assertIn("mandatory-review-safeguards", links)
                     self.assertEqual(result.count("### Skill selection before review (FIN-421)"), 1)
-                if "mandatory-review-safeguards" in rule_links(text):
                     self.assertEqual(result.count("### Minimum sufficient complexity (FIN-421)"), 1)
+        # FIN-747 migrated 19 profiles using both safeguards. Losing all links
+        # in a profile must not silently turn it into a standalone document.
+        self.assertGreaterEqual(standard_profiles, 19)
         self.assertEqual(len(ids), len(set(ids)))
 
     def test_shared_sections(self):

@@ -363,6 +363,9 @@ def repository_rules():
     if name.lower() == "agent-tooling":
         return required_text("AGENTS.md")
 
+    profiles = ROOT.resolve() / "rules/repositories"
+    if profiles.resolve() != profiles or not profiles.is_dir():
+        raise ValueError("Missing or indirect shared directory: rules/repositories")
     path = f"rules/repositories/{name.lower()}.md"
     # A broken symlink or unreadable file must not look like an absent profile.
     try:

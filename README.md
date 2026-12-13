@@ -8,8 +8,9 @@
 
 ## Подключение
 
-1. Убедитесь, что обе ветки main защищены и политика GitHub Actions потребителя
-   разрешает вызов общего workflow. Для запуска и отмены предыдущего ревью
+1. Убедитесь, что у потребителя ветка по умолчанию — `main`. Обе ветки `main`
+   должны быть защищены. В настройках GitHub Actions потребителя разрешите
+   вызов общего workflow. Для запуска и отмены предыдущего ревью
    [review.yml](.github/workflows/review.yml) проверяет организацию `fin-assist`.
    Регистрировать ID потребителя в workflow не требуется.
    По [правилам доступа GitHub](https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations#access-to-reusable-workflows)
