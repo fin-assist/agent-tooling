@@ -16,6 +16,15 @@ class TestSnapshot(unittest.TestCase):
         self.assertTrue(not SKILLS.is_symlink() and SKILLS.is_dir())
         self.assertTrue(not manifest.is_symlink() and manifest.is_file())
         self.manifest = json.loads(manifest.read_text(encoding="utf-8"))
+        go = self.manifest["go"]
+        digest = sha256(json.dumps(go["go_review_notes"]).encode()).hexdigest()
+        self.assertEqual(digest, "db1b5a7766fdacad8207072b3405c720d8a2b2653a59c02e2bdb7195a5b3b2db")
+        self.assertEqual(sum(s.get("source") == "go" for s in self.manifest["skills"].values()), 6)
+        for name, skill in self.manifest["skills"].items():
+            if name.startswith(("go-", "review-go-")):
+                self.assertEqual(skill["source"], "go")
+                self.assertFalse(skill.keys() & go.keys())
+                skill.update(go)
         self.files = {}
         for folder in ("vendor", "licenses"):
             root = SKILLS / folder
