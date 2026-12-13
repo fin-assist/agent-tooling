@@ -116,7 +116,15 @@
       ]
     }
   },
-  "go_review_notes": "../THIRD_PARTY_NOTICES.md#go",
+  "go_review_notes": [
+    "Приоритетные уточнения Plainfin для всех профилей Go",
+    "[Реестр из уведомлений](https://github.com/ashwingopalsamy/golangskills.com/blob/acadc48f8ede49d9889a7e02da70fa1bfbd61b3d/research/corpus-lock.json).",
+    "До `ReverseProxy.Rewrite` очищаются `Forwarded` и `X-Forwarded-{For,Host,Proto}`. Остальные доверенные поля очищайте и формируйте сами.",
+    "В `encoding/json` v1 исключите повторную запись в критичное поле структуры с учётом нечувствительности к регистру.",
+    "После присваивания map таблица общая. `maps.Clone` копирует её поверхностно.",
+    "Для `gopkg.in` обязателен `.vN` вместо `/vN`.",
+    "Без профильного навыка выполните проверки базового AGENTS.md и укажите пробелы."
+  ],
   "files_sha256": {
     "vendor/code-review-and-quality/ENGINEERING-SUITE-LICENSE.txt": "cf528a33542cc035fc8063e7e924505d4b8464f4361d9ef18f6728918594254f",
     "vendor/code-review-and-quality/LICENSE": "6f202f8bd568cd730dbb2b0d1f8e243bc74c2fa1f64dbce9b2c7ea08bd5c9fd7",

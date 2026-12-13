@@ -20,14 +20,5 @@ Engineering Suite 1.1.1 как источник поставки. Авторст
 
 ## Go
 
-С каждым [профилем Go](skills/snapshot.json) передавайте этот раздел,
+С каждым профилем Go передавайте [`go_review_notes`](skills/snapshot.json),
 [Apache 2.0](skills/licenses/go-Apache-2.0.txt) и [уведомления](skills/licenses/go-THIRD_PARTY_NOTICES.md).
-[Реестр из уведомлений](https://github.com/ashwingopalsamy/golangskills.com/blob/acadc48f8ede49d9889a7e02da70fa1bfbd61b3d/research/corpus-lock.json).
-
-Уточнения Plainfin имеют приоритет над исходными справочниками.
-
-- До `ReverseProxy.Rewrite` очищаются `Forwarded` и `X-Forwarded-{For,Host,Proto}`. Остальные доверенные поля очищайте и формируйте сами.
-- В `encoding/json` v1 исключите повторную запись в критичное поле структуры с учётом нечувствительности к регистру.
-- После присваивания map таблица общая. `maps.Clone` копирует её поверхностно.
-- Для `gopkg.in` обязателен `.vN` вместо `/vN`.
-- Если профиль недоступен, выполните проверки базового AGENTS.md и укажите, что проверить не удалось.
