@@ -45,10 +45,20 @@ class TestRuleSources(unittest.TestCase):
                 ids.append(source[1])
                 result = active_headings(assemble_rules(text[source.end():], self.shared))
                 self.assertEqual(result.count("## Code Review Rules"), 1)
-                if name not in {"go-bff-template", "plainfin-cli"}:
+                if name not in {"go-bff-template", "plainfin-cli", "renovate-actions"}:
                     self.assertEqual(result.count("### Skill selection before review (FIN-421)"), 1)
                     self.assertEqual(result.count("### Minimum sufficient complexity (FIN-421)"), 1)
-        self.assertCountEqual(ids, skills["repositories"].keys())
+        # The public Renovate source has no local review skill catalog.
+        self.assertEqual(RULE_SOURCE.match(self.pages["renovate-actions"])[1], "1455499666")
+        self.assertCountEqual(ids, [*skills["repositories"], "1455499666"])
+
+    def test_workflow_admits_only_registered_sources_and_itself(self):
+        workflow = yaml.load((ROOT / ".github/workflows/review.yml").read_text(), Loader=yaml.BaseLoader)
+        expected = [RULE_SOURCE.match(text)[1] for text in self.pages.values()] + ["1493981490"]
+        self.assertEqual(len(expected), len(set(expected)))
+        for guard in (workflow["jobs"]["review"]["if"], workflow["concurrency"]["group"]):
+            admitted = re.findall(r"github\.repository_id == '(\d+)'", guard)
+            self.assertCountEqual(admitted, expected)
 
     def test_shared_sections(self):
         usage = {key: set() for key in self.shared}
@@ -63,7 +73,7 @@ class TestRuleSources(unittest.TestCase):
         key = "review-skill-selection"
         edited = {**self.shared, key: self.shared[key] + "Update\n"}
         changed = {n for n, p in self.pages.items() if assemble_rules(p, self.shared) != assemble_rules(p, edited)}
-        self.assertEqual(changed, self.pages.keys() - {"go-bff-template", "plainfin-cli"})
+        self.assertEqual(changed, self.pages.keys() - {"go-bff-template", "plainfin-cli", "renovate-actions"})
 
     def test_heading_inside_shared_example_cannot_split_a_rule(self):
         for fence in ("```", "~~~~"):

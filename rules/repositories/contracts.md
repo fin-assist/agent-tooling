@@ -319,7 +319,9 @@ or a compromised service gets to it. Check the changed contract for:
   (e.g. PROXY protocol / `real_ip`), never by expanding the trusted list. Services
   accept this metadata only from `bank-bff`. Never copy HTTP `X-Client-IP`;
   `x-client-version` is copied from a client header — spoofable, used for logs, metrics and
-  the minimum supported version, never for authorization; a new method gets its row in the caller table; `PERMISSION_DENIED` to a foreign caller
+  the minimum supported version, never for authorization; one use only narrows access (FIN-742): the
+  temporary review login (1.7) is closed to every app version but the one held by its flag and still
+  requires the credentials; a new method gets its row in the caller table; `PERMISSION_DENIED` to a foreign caller
   carries no details.
 - Client-visible limits are informational: the contract never relies on the client to enforce a limit, a quota or a
   permission.
