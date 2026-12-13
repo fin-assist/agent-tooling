@@ -8,6 +8,7 @@ import re
 from string import Formatter
 import subprocess
 import sys
+from textwrap import indent
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -337,7 +338,7 @@ def assemble_rules(page, shared):
             if key in seen or key not in shared or title.lower().replace(" ", "-") != key:
                 raise ValueError(f"Invalid shared rule link {key!r}")
             seen.add(key)
-            part = shared[key]
+            part = indent(shared[key], part.partition("[")[0])
         elif not example and "shared.md" in part:
             raise ValueError("Unresolved rule link")
         parts.append(part)
