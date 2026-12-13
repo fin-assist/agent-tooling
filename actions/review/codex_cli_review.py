@@ -331,14 +331,21 @@ def rule_links(page):
 def assemble_rules(page, shared):
     seen = set()
     parts = []
+    list_indent = None
     for example, part in markdown_parts(page):
+        # Only a surrounding list gives a standalone link's indentation meaning.
+        if part.strip():
+            first = part.partition("\n")[0].expandtabs(4)
+            if list_indent is None or len(first) - len(first.lstrip(" ")) < list_indent:
+                item = None if example else LIST_ITEM.match(first)
+                list_indent = item.end() if item else None
         match = None if example else RULE_LINK.fullmatch(part)
         if match:
             title, key = match.groups()
             if key in seen or key not in shared or title.lower().replace(" ", "-") != key:
                 raise ValueError(f"Invalid shared rule link {key!r}")
             seen.add(key)
-            part = indent(shared[key], part.partition("[")[0])
+            part = indent(shared[key], part.partition("[")[0]) if list_indent else shared[key]
         elif not example and "shared.md" in part:
             raise ValueError("Unresolved rule link")
         parts.append(part)
@@ -447,7 +454,7 @@ def contextual_blocks(blocks):
 
 def has_review_instructions(sections):
     return any(
-        LIST_ITEM.sub("", text, count=1).strip()
+        any(char.isalnum() for char in LIST_ITEM.sub("", text, count=1))
         for path, blocks in sections if "## Code Review Rules" in path
         for example, text in blocks if not example
     )
