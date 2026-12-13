@@ -39,7 +39,7 @@ HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 SHA = re.compile(r"[a-f0-9]{40}")
 
 RULE_SOURCE = re.compile(r"<!-- GitHub repository ([1-9][0-9]*) at [0-9a-f]{40} -->\n")
-RULE_LINK = re.compile(r"(?m)^\[([^\]\n]+)\]\(\.\./shared\.md#([a-z0-9-]+)\)\n")
+RULE_LINK = re.compile(r"(?m)^\[([^\]\n]+)\]\(\.\./shared\.md#([a-z0-9-]+)\)[ \t]*\n")
 LIST_ITEM = re.compile(r"^[ \t]*(?:[-+*]|[0-9]{1,9}[.)])(?:[ \t]+|$)")
 LOCAL_SECTION = "<!-- local-only -->\n"
 
@@ -399,35 +399,45 @@ def instruction_sections(text):
 
 
 def contextual_blocks(blocks):
-    """Index complete list items without moving continuations ahead of their children."""
+    """Index each complete item once, independently of the order used for output."""
     lead = ()
     items = []
-    owners = []
-    # Record source positions, including any later paragraphs belonging to an item.
-    parts = [[i] for i in range(len(blocks))]
+    owners = {}
+    parts = {}
+    examples = {}
     for i, (example, text) in enumerate(blocks):
         first_line = text.partition("\n")[0].expandtabs(4)
         indent = len(first_line) - len(first_line.lstrip(" "))
         while items and indent < items[-1][0]:
             items.pop()
         item = None if example else LIST_ITEM.match(first_line)
+        if items and not item and not example:
+            # Compare the parent with all continuations as a single unit.
+            parts[items[-1][1]].append(i)
+            continue
+
+        parts[i] = [i]
         if item or items:
-            # The offset distinguishes a check before a qualifier from one after it.
-            owners.append(lead + tuple((parent, len(parts[parent])) for _, parent in items))
+            owners[i] = lead + tuple((parent, len(parts[parent]), examples[parent])
+                                     for _, parent in items)
             if item:
                 items.append((item.end(), i))
-            elif not example:
-                parts[items[-1][1]].append(i)
+                examples[i] = b""
+            else:
+                # A changed example (e.g. a branch filter) changes subsequent checks.
+                parent = items[-1][1]
+                examples[parent] = sha256(examples[parent] + text.encode()).digest()
         else:
-            owners.append(())
+            owners[i] = ()
             if not example:
-                lead = ((i, 1),)
+                lead = ((i, 1, b""),)
 
-    complete = [tuple(blocks[j] for j in group) for group in parts]
-    for i, parents in enumerate(owners):
-        scope = tuple((complete[parent], offset) for parent, offset in parents)
-        required = {j for parent, _ in parents for j in parts[parent]}
-        required.update(parts[i])
+    complete = {i: (blocks[i][0], "\n\n".join(blocks[j][1] for j in indices))
+                for i, indices in parts.items()}
+    for i, parents in owners.items():
+        scope = tuple((complete[parent], offset, context) for parent, offset, context in parents)
+        required = {parent: parts[parent] for parent, _, _ in parents}
+        required[i] = parts[i]
         yield (scope, complete[i]), required
 
 
@@ -454,12 +464,13 @@ def additional_rules(central, base):
     additions = []
     for path, blocks in validated_sections(central):
         original = existing.get(path, set())
-        missing = set()
-        for key, positions in contextual_blocks(blocks):
+        missing = {}
+        for key, groups in contextual_blocks(blocks):
             if key not in original:
-                missing.update(positions)
+                missing.update(groups)
         if missing:
-            additions.append("\n\n".join([*path, *(blocks[i][1] for i in sorted(missing))]))
+            positions = sorted(j for indices in missing.values() for j in indices)
+            additions.append("\n\n".join([*path, *(blocks[i][1] for i in positions)]))
     return "\n\n".join(additions)
 
 
