@@ -99,7 +99,7 @@ class TestSnapshot(unittest.TestCase):
             with self.subTest(skill=name):
                 skill = self.manifest["skills"][name]
                 self.assertEqual(skill["license"], "MIT")
-                self.assertEqual(skill["intermediary"], self.manifest["skills"]["code-review-and-quality"]["intermediary"])
+                self.assertEqual(skill["intermediary_ref"], "#/skills/code-review-and-quality/intermediary")
                 notices = {
                     "licenses/addyosmani-MIT.txt": "LICENSE",
                     "licenses/engineering-suite-MIT.txt": "ENGINEERING-SUITE-LICENSE.txt",

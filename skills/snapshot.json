@@ -14,20 +14,6 @@
         "licenses/engineering-suite-MIT.txt"
       ],
       "snapshot": "2026-11-04",
-      "intermediary": {
-        "package": "engineering-suite@openai-curated-remote",
-        "version": "1.1.1",
-        "basis": "Preserved references identify this intermediary; attribution is retained without inferring authorship of every difference from Addy upstream. The package is no longer installed locally.",
-        "license": "MIT",
-        "licenses": [
-          "licenses/engineering-suite-MIT.txt"
-        ],
-        "notice_source": {
-          "url": "https://github.com/fin-assist/go-service-template/blob/77491fb876eb124fd9c085deb24a9ff9432e4514/docs/review-skills/licenses/MIT.txt",
-          "git_blob_sha": "79d4137f6a9773b62dbe6375f88099a3c5246fa9",
-          "sha256": "cf528a33542cc035fc8063e7e924505d4b8464f4361d9ef18f6728918594254f"
-        }
-      },
       "notice_source": {
         "url": "https://github.com/addyosmani/agent-skills/blob/6ca0cd7db39b41b1c37e26d335c507ee92382c6d/LICENSE",
         "git_blob_sha": "d67778ada6b9cda6227e9130da182c13e73c8b2e"
@@ -37,7 +23,8 @@
         "vendor/observability-and-instrumentation/LICENSE",
         "vendor/observability-and-instrumentation/SKILL.md",
         "vendor/observability-and-instrumentation/references/observability-checklist.md"
-      ]
+      ],
+      "intermediary_ref": "#/skills/code-review-and-quality/intermediary"
     },
     "security-and-hardening": {
       "url": "https://github.com/addyosmani/agent-skills",
@@ -54,20 +41,6 @@
         "licenses/engineering-suite-MIT.txt"
       ],
       "snapshot": "2026-11-04",
-      "intermediary": {
-        "package": "engineering-suite@openai-curated-remote",
-        "version": "1.1.1",
-        "basis": "Preserved references identify this intermediary; attribution is retained without inferring authorship of every difference from Addy upstream. The package is no longer installed locally.",
-        "license": "MIT",
-        "licenses": [
-          "licenses/engineering-suite-MIT.txt"
-        ],
-        "notice_source": {
-          "url": "https://github.com/fin-assist/go-service-template/blob/77491fb876eb124fd9c085deb24a9ff9432e4514/docs/review-skills/licenses/MIT.txt",
-          "git_blob_sha": "79d4137f6a9773b62dbe6375f88099a3c5246fa9",
-          "sha256": "cf528a33542cc035fc8063e7e924505d4b8464f4361d9ef18f6728918594254f"
-        }
-      },
       "notice_source": {
         "url": "https://github.com/addyosmani/agent-skills/blob/301b02b12bff98e4688e6984af6556802322bbde/LICENSE",
         "git_blob_sha": "d67778ada6b9cda6227e9130da182c13e73c8b2e"
@@ -78,7 +51,8 @@
         "vendor/security-and-hardening/SKILL.md",
         "vendor/security-and-hardening/references/hardening-patterns.md",
         "vendor/security-and-hardening/references/security-checklist.md"
-      ]
+      ],
+      "intermediary_ref": "#/skills/code-review-and-quality/intermediary"
     },
     "code-review-and-quality": {
       "url": "https://github.com/addyosmani/agent-skills",
