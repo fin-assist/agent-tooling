@@ -257,33 +257,65 @@ def required_text(path):
     return text
 
 
-def rule_sections(text):
-    """The level-one headings name the sections. All lower headings belong to the rules."""
-    result = {}
-    if not text.startswith("# ") or "shared.md" in text:
+def markdown_parts(text):
+    """Yield a normal line or a complete fenced example, keeping original line breaks."""
+    lines = iter(text.splitlines(keepends=True))
+    for line in lines:
+        opening = re.match(r"[ \t]*(`{3,}|~{3,})", line)
+        if not opening:
+            yield False, line
+            continue
+        marker = opening[1]
+        example = [line]
+        for line in lines:
+            example.append(line)
+            closing = line.strip()
+            if len(closing) >= len(marker) and not closing.strip(marker[0]):
+                break
+        yield True, "".join(example)
+
+
+def rule_sections(text, selected=None):
+    """Validate all sections for CI, or just the ones selected by a caller."""
+    if not text.startswith("# "):
         raise ValueError("Expected standalone shared rules")
-    for block in re.split(r"(?m)^# ", text)[1:]:
-        title, _, body = block.partition("\n\n")
+    result = {}
+    sections = []
+    for example, part in markdown_parts(text):
+        if not example and part.startswith("# "):
+            lines = []
+            sections.append((part[2:].rstrip("\n"), lines))
+        else:
+            lines.append(part)
+    for title, lines in sections:
         key = title.lower().replace(" ", "-")
-        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", key) or key in result or not body.strip():
+        if selected is not None and key not in selected:
+            continue
+        body = "".join(lines).rstrip("\n")
+        if (not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", key) or key in result
+                or not body.startswith("\n") or not body.strip() or "shared.md" in body):
             raise ValueError(f"Invalid, empty or duplicate section {title!r}")
-        result[key] = body.rstrip("\n") + "\n"
+        result[key] = body[1:] + "\n"
     return result
 
 
 def assemble_rules(page, shared):
     seen = set()
-
-    def include(match):
-        title, key = match.groups()
-        if key in seen or key not in shared or title.lower().replace(" ", "-") != key:
-            raise ValueError(f"Invalid shared rule link {key!r}")
-        seen.add(key)
-        return shared[key]
-
-    result = RULE_LINK.sub(include, page)
-    if "shared.md" in result or result.splitlines(keepends=True).count(LOCAL_SECTION) != 1:
-        raise ValueError("Unresolved rule link or missing/duplicate local section")
+    parts = []
+    for example, part in markdown_parts(page):
+        match = None if example else RULE_LINK.fullmatch(part)
+        if match:
+            title, key = match.groups()
+            if key in seen or key not in shared or title.lower().replace(" ", "-") != key:
+                raise ValueError(f"Invalid shared rule link {key!r}")
+            seen.add(key)
+            part = shared[key]
+        elif not example and "shared.md" in part:
+            raise ValueError("Unresolved rule link")
+        parts.append(part)
+    result = "".join(parts)
+    if sum(not code and line == LOCAL_SECTION for code, line in markdown_parts(result)) != 1:
+        raise ValueError("Missing or duplicate local section")
     return result
 
 
@@ -301,50 +333,64 @@ def repository_rules():
     source = RULE_SOURCE.match(page)
     if not source or source[1] != repo_id:
         raise ValueError(f"Missing or mismatched repository ID in {path}.")
-    shared = rule_sections(required_text("rules/shared.md"))
-    return assemble_rules(page[source.end():], shared)
+    page = page[source.end():]
+    selected = {link[2] for code, line in markdown_parts(page)
+                if not code and (link := RULE_LINK.fullmatch(line))}
+    shared = rule_sections(required_text("rules/shared.md"), selected) if selected else {}
+    return assemble_rules(page, shared)
 
 
 def instruction_sections(text):
-    """Keep the heading hierarchy and ignore heading-like lines inside examples."""
-    headings, lines, fence = {}, [], None
-    for line in text.splitlines():
-        if fence:
-            if line.strip() == fence:
-                fence = None
-        elif line.lstrip().startswith(("```", "~~~")):
-            fence = line.lstrip()[:3]
-        elif match := re.match(r"^(#{1,6}) ", line):
-            yield tuple(headings.values()), "\n".join(lines)
+    """Keep the heading hierarchy and separate ordinary paragraphs from examples."""
+    headings, blocks, paragraph = {}, [], []
+
+    def finish_paragraph():
+        if paragraph:
+            blocks.append((False, "".join(paragraph).rstrip("\n")))
+            paragraph.clear()
+
+    for example, part in markdown_parts(text):
+        if example:
+            finish_paragraph()
+            blocks.append((True, part.rstrip("\n")))
+        elif match := re.match(r"^(#{1,6}) ", part):
+            finish_paragraph()
+            yield tuple(headings.values()), blocks
             level = len(match[1])
             headings = {depth: title for depth, title in headings.items() if depth < level}
-            headings[level] = line
-            lines = []
-            continue
-        lines.append(line)
-    yield tuple(headings.values()), "\n".join(lines)
+            headings[level] = part.rstrip("\n")
+            blocks = []
+        elif not part.strip() or part == LOCAL_SECTION:
+            finish_paragraph()
+        else:
+            paragraph.append(part)
+    finish_paragraph()
+    yield tuple(headings.values()), blocks
 
 
 def additional_rules(central, base):
     """Retain the complete base and add only missing blocks under the same headings."""
-    existing = {path: "\n" + body + "\n" for path, body in instruction_sections(base)}
+    existing = {}
+    for path, blocks in instruction_sections(base):
+        existing.setdefault(path, []).extend(blocks)
     additions = []
     review_sections = 0
     has_review_rules = False
-    for path, body in instruction_sections(central):
+    for path, blocks in instruction_sections(central):
         if path and path[-1] == "## Code Review Rules":
             review_sections += 1
-        if "## Code Review Rules" in path and body.replace(LOCAL_SECTION.strip(), "").strip():
+        if "## Code Review Rules" in path and blocks:
             has_review_rules = True
-        original = existing.get(path, "")
+        original = existing.get(path, [])
         missing = []
-        # The local-only block is already in the base. Keep fenced examples intact.
-        for part in (body + "\n").split(LOCAL_SECTION):
-            blocks = [part] if "```" in part or "~~~" in part else part.split("\n\n")
-            for block in blocks:
-                text = block.strip("\n")
-                if text.strip() and "\n" + text + "\n" not in original:
-                    missing.append(text)
+        for example, text in blocks:
+            if (example, text) in original:
+                continue
+            # A local-only insertion can split a list. Never search inside examples.
+            if not example and any(not code and "\n" + text + "\n" in "\n" + body + "\n"
+                                   for code, body in original):
+                continue
+            missing.append(text)
         if missing:
             additions.append("\n\n".join([*path, *missing]))
     if review_sections != 1 or not has_review_rules:

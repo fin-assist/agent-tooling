@@ -364,6 +364,49 @@ class TestSharedMaterials(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Code Review Rules"):
                 additional_rules(text, base)
 
+    def test_example_in_base_cannot_displace_an_active_rule(self):
+        from codex_cli_review import additional_rules
+        rule = "Verify rollback."
+        central = "## Code Review Rules\n\n" + rule
+        base = f"## Code Review Rules\n\nDiscarded instruction\n\n```text\n{rule}\n```\n"
+        self.assertIn(rule, additional_rules(central, base))
+        self.assertEqual(additional_rules(central, base + "\n" + rule), "")
+
+    def test_shared_source_is_required_only_for_subscribed_sections(self):
+        from codex_cli_review import repository_rules
+
+        with tempfile.TemporaryDirectory() as directory, patch("codex_cli_review.ROOT", Path(directory)):
+            root = Path(directory)
+            (root / "rules/repositories").mkdir(parents=True)
+            for name in ("plainfin-cli", "go-ci"):
+                page = f"rules/repositories/{name}.md"
+                (root / page).write_bytes((ROOT / page).read_bytes())
+            with patch.dict(os.environ, {
+                "GITHUB_REPOSITORY": "fin-assist/plainfin-cli", "GITHUB_REPOSITORY_ID": "1466483276",
+            }):
+                self.assertIn("Keep state locking enabled.", repository_rules())
+            with self.assertRaisesRegex(ValueError, "rules/shared.md"):
+                repository_rules()
+            shared = (ROOT / "rules/shared.md").read_text()
+            (root / "rules/shared.md").write_text(shared + "\n# Other\n\n")
+            self.assertIn("Skill selection before review", repository_rules())
+
+    def test_fence_length_and_updates_after_examples(self):
+        from codex_cli_review import additional_rules
+        for fence, closing in (("````", "````"), ("~~~~", "~~~~~"), ("```", "````")):
+            with self.subTest(fence=fence, closing=closing):
+                snippet = f"{fence}text\n## Code Review Rules\n\n# Example\n{closing}"
+                after_example = f"# Project\n\n{snippet}\n\n## Code Review Rules\nCheck."
+                self.assertEqual(additional_rules(after_example, after_example), "")
+                base = f"# Project\n\n## Code Review Rules\nKeep me.\n\n{snippet}\n\n## Other\nCheck."
+                central = base.replace("\n\n## Other", "\n\nNew check.\n\n## Other")
+                extra = additional_rules(central, base)
+                self.assertEqual(extra.count("New check."), 1)
+                self.assertNotIn("Keep me.", extra)
+                self.assertNotIn("# Example", extra)
+        example = "````text\n```\n## Code Review Rules\n~~~\n````"
+        self.assertIn(example, additional_rules(example + "\n## Code Review Rules\nCheck.", ""))
+
     def test_self_review_uses_own_instructions_and_preserves_base(self):
         with patch.dict(os.environ, {
             "GITHUB_REPOSITORY": "fin-assist/agent-tooling", "GITHUB_REPOSITORY_ID": "1493981490",
@@ -375,10 +418,17 @@ class TestSharedMaterials(unittest.TestCase):
             self.assertNotIn("Go CI", prompt)
 
     def test_updates_and_rollback_preserve_base_and_isolate_repositories(self):
-        from codex_cli_review import LOCAL_SECTION, repository_rules
+        from codex_cli_review import LOCAL_SECTION
 
         callers = {"go-ci": "1436974551", "plainfin-cli": "1466483276"}
-        bases = {}
+        bases = {
+            "go-ci": "# FinAssist shared Go CI\n\n## Code Review Rules\nBase CI checks.\n",
+            "plainfin-cli": "# Instructions for code agents\n\n## Code Review Rules\nBase CLI checks.\n",
+        }
+        markers = {
+            "go-ci": "FIN-516 Go consumers track protected go-ci main.",
+            "plainfin-cli": "Keep state locking enabled.",
+        }
 
         def prompts():
             result = {}
@@ -386,16 +436,14 @@ class TestSharedMaterials(unittest.TestCase):
                 with patch.dict(os.environ, {
                     "GITHUB_REPOSITORY": f"fin-assist/{name}", "GITHUB_REPOSITORY_ID": repo_id,
                 }):
-                    if name not in bases:
-                        bases[name] = repository_rules().replace(LOCAL_SECTION, "Base only\n")
                     result[name] = source_prompt(self.pull, [], "", bases[name])
-                    self.assertIn(bases[name], result[name])
+                    self.assertEqual(result[name].count(bases[name]), 1)
+                    for owner, marker in markers.items():
+                        self.assertEqual(result[name].count(marker), int(name == owner))
                     self.assertNotIn(LOCAL_SECTION, result[name])
             return result
 
         original = prompts()
-        for prompt in original.values():
-            self.assertNotIn("Additional central repository rules", prompt)
         with tempfile.TemporaryDirectory() as directory, patch("codex_cli_review.ROOT", Path(directory)):
             for name in ("rules/AGENTS.md", "prompts/review.md", "rules/shared.md",
                          "rules/repositories/go-ci.md", "rules/repositories/plainfin-cli.md"):
@@ -414,7 +462,6 @@ class TestSharedMaterials(unittest.TestCase):
                 self.assertEqual({key for key in callers if updated[key] != original[key]}, affected)
                 for key in affected:
                     self.assertEqual(updated[key].count("Extra constraint"), 1)
-                    self.assertEqual(updated[key].count("Base only"), 1)
                 target.write_text(before)
                 self.assertEqual(prompts(), original)
 

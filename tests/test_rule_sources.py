@@ -61,6 +61,13 @@ class TestRuleSources(unittest.TestCase):
         changed = {n for n, p in self.pages.items() if assemble_rules(p, self.shared) != assemble_rules(p, edited)}
         self.assertEqual(changed, self.pages.keys() - {"go-bff-template", "plainfin-cli"})
 
+    def test_heading_inside_shared_example_cannot_split_a_rule(self):
+        for fence in ("```", "~~~~"):
+            with self.subTest(fence=fence):
+                body = f"Read the example.\n\n{fence}sh\n# Example\n\ntrue\n{fence}\n\nCheck rollback.\n"
+                self.assertEqual(rule_sections("# One\n\n" + body + "\n# Two\n\nNext.\n"),
+                                 {"one": body, "two": "Next.\n"})
+
     def test_invalid_sources_fail(self):
         for text in ("# A\n\n", "# A\n\none\n# A\n\ntwo\n", "# A\n\n[a](../shared.md#a)\n"):
             with self.subTest(text=text), self.assertRaises(ValueError):
