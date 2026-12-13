@@ -15,10 +15,15 @@
    сам agent-tooling. Публичный renovate-actions использует собственные правила.
    По [правилам доступа GitHub](https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations#access-to-reusable-workflows)
    его вызов требует публичного agent-tooling. При переводе agent-tooling
-   в приватный режим сначала переключите renovate-actions на другой источник.
+   в приватный режим заранее перенесите вызовы публичных репозиториев и учтите
+   перерыв в работе приватных потребителей. После смены видимости в agent-tooling
+   откройте Settings → Actions → General → Access, разрешите использование workflow
+   приватным репозиториям организации и повторно проверьте оба пилота.
 2. В группе Mac разрешите только выбранные репозитории и точный путь
    `fin-assist/agent-tooling/.github/workflows/review.yml@refs/heads/main`
-   для нового задания. На период перехода сохраните существующие разрешения.
+   для нового задания. Для публичных репозиториев проверьте также
+   `allows_public_repositories`. Сохраните ограничение по списку репозиториев
+   и точным путям workflow. На период перехода сохраните существующие разрешения.
    Проверьте, что запуск с другой ветки и из неподключённого репозитория запрещён.
 3. Оставьте [точку входа](.github/workflows/codex-cli-review.yml) у потребителя
    по пути `.github/workflows/codex-cli-review.yml`. В другом репозитории укажите
