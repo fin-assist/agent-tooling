@@ -40,7 +40,7 @@ SHA = re.compile(r"[a-f0-9]{40}")
 
 RULE_SOURCE = re.compile(r"<!-- GitHub repository ([1-9][0-9]*) at [0-9a-f]{40} -->\n")
 RULE_LINK = re.compile(r"(?m)^\[([^\]\n]+)\]\(\.\./shared\.md#([a-z0-9-]+)\)\n")
-LIST_ITEM = re.compile(r"^[ \t]*(?:[-+*]|[0-9]{1,9}[.)])[ \t]+")
+LIST_ITEM = re.compile(r"^[ \t]*(?:[-+*]|[0-9]{1,9}[.)])(?:[ \t]+|$)")
 LOCAL_SECTION = "<!-- local-only -->\n"
 
 FINDING_PROPERTIES = {
@@ -215,7 +215,7 @@ def review_context(pull):
     base_sha = pull["base"]["sha"]
     base = revision_texts(base_sha, [RULES_PATH, RELEASE_RULES_PATH])
     rules = base.get(RULES_PATH, "")
-    if not re.search(r"^## Code Review Rules[ \t]*$", rules, re.MULTILINE):
+    if not any(path and path[-1] == "## Code Review Rules" for path, _ in instruction_sections(rules)):
         raise ValueError("The PR base has no readable Code Review Rules in AGENTS.md.")
     if release_rules := base.get(RELEASE_RULES_PATH):
         rules += f"\n\n# {RELEASE_RULES_PATH}\n{release_rules}"
@@ -259,12 +259,33 @@ def required_text(path):
 
 
 def markdown_parts(text):
-    """Yield a normal line or a complete fenced example, keeping original line breaks."""
-    lines = iter(text.splitlines(keepends=True))
+    """Read visible lines and fenced examples without changing the original PR base."""
+    lines = iter(text.replace("\r\n", "\n").replace("\r", "\n").splitlines(keepends=True))
+    hidden = False
     for line in lines:
-        opening = re.match(r" {0,3}(`{3,}|~{3,})(.*)", line)
-        if not opening or (opening[1][0] == "`" and "`" in opening[2]):
+        if not hidden and line == LOCAL_SECTION:
             yield False, line
+            continue
+        opening = None if hidden else re.match(r" {0,3}(`{3,}|~{3,})(.*)", line)
+        if not opening or (opening[1][0] == "`" and "`" in opening[2]):
+            if hidden or "<!--" in line:
+                # A commented-out subscription must not load a shared section.
+                visible = []
+                for token in re.split(r"(`+[^`\n]*`+)", line):
+                    if token.startswith("`") and not hidden:
+                        visible.append(token)
+                        continue
+                    while token:
+                        if hidden:
+                            _, end, token = token.partition("-->")
+                            hidden = not end
+                        else:
+                            before, start, token = token.partition("<!--")
+                            visible.append(before)
+                            hidden = bool(start)
+                line = "".join(visible)
+            if line:
+                yield False, line
             continue
         marker = opening[1]
         closing = re.compile(r" {0,3}" + marker + marker[0] + r"*[ \t]*\n?")
@@ -346,35 +367,6 @@ def repository_rules():
     return assemble_rules(page, shared)
 
 
-def visible_parts(text):
-    """Exclude hidden instructions from comparison without rewriting the PR base."""
-    hidden = False
-    for example, part in markdown_parts(text):
-        if not hidden and (example or "<!--" not in part):
-            yield example, part
-            continue
-        if hidden:
-            _, end, part = part.partition("-->")
-            if not end:
-                continue
-            hidden = False
-        # Keep inline code literals such as the documented generated-block markers.
-        visible = []
-        for token in re.split(r"(`+[^`\n]*`+)", part):
-            if token.startswith("`") and not hidden:
-                visible.append(token)
-                continue
-            while token:
-                if hidden:
-                    _, end, token = token.partition("-->")
-                    hidden = not end
-                else:
-                    before, start, token = token.partition("<!--")
-                    visible.append(before)
-                    hidden = bool(start)
-        yield False, "".join(visible)
-
-
 def instruction_sections(text):
     """Keep the heading hierarchy and separate ordinary paragraphs from examples."""
     headings, blocks, paragraph = {}, [], []
@@ -384,7 +376,7 @@ def instruction_sections(text):
             blocks.append((False, "".join(paragraph).rstrip("\n")))
             paragraph.clear()
 
-    for example, part in visible_parts(text):
+    for example, part in markdown_parts(text):
         if example:
             finish_paragraph()
             blocks.append((True, part.rstrip("\n")))
@@ -393,7 +385,7 @@ def instruction_sections(text):
             yield tuple(headings.values()), blocks
             level = len(match[1])
             headings = {depth: title for depth, title in headings.items() if depth < level}
-            headings[level] = part.rstrip("\n")
+            headings[level] = part.rstrip()
             blocks = []
         elif not part.strip() or part == LOCAL_SECTION:
             finish_paragraph()
@@ -428,7 +420,8 @@ def contextual_blocks(blocks):
                 parts[items[-1][1]].append(i)
         else:
             owners.append(())
-            lead = () if example else ((i, 1),)
+            if not example:
+                lead = ((i, 1),)
 
     complete = [tuple(blocks[j] for j in group) for group in parts]
     for i, parents in enumerate(owners):
