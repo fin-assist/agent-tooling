@@ -43,7 +43,8 @@ FIN-364 uses contracts/gen/go v0.7.0. Usecase-owned `domain.WithRequestRetry` ma
 Functional RPCs: GetConsentDocument, GetSigningKeys, GetAssistantConsentStatus, GetProfile,
 UpdateProfile, GrantAssistantConsent, RevokeAssistantConsent, Register, RefreshTokens,
 Logout, DeleteAccount, WatchPhoneVerification, StartPhoneVerification, GetReviewLoginAvailability and
-ReviewLogin (15 baseline RPCs). The last two are the removable FIN-656 RuStore path. The four PasskeyService RPCs
+ReviewLogin (15 baseline RPCs). The last two are the removable FIN-656 RuStore path; since FIN-742 they are
+open only to the app version held by the `auth_review_login` flag (docs/config.md). The four PasskeyService RPCs
 require migrations 000009–000013 and a verified Android RP configuration. See docs/passkeys.md. Configuration and the
 manual release sequence are in `docs/config.md`.
 The default executable disables phone creation. FIN-139/216 adds opt-in Zvonok V1,
@@ -425,7 +426,9 @@ it. Check:
   different error that confirms it exists (IDOR / BOLA).
 - Identity: the user never comes from a request field in a user call; a new method has its row in `AccessPolicy()`
   matching grpc-api.md 3.3 (callers and model); hints `x-client-ip`, `x-client-version`, `x-read-primary` are used
-  only as the server package sets them; `x-client-version` never decides access or limits.
+  only as the server package sets them; `x-client-version` never decides access or limits — its only use beyond
+  logs is closing the temporary review login (1.7, FIN-742) for every app version but the one in its flag, which
+  narrows that method and never replaces the credentials.
 - Errors: client-facing errors only through `finerr`; `status.message`, `error` details and logs contain no SQL,
   stack traces, tokens, DSNs or other users' data; an internal refusal is a bare code.
 - Secrets: tokens and DSNs only in headers, files or `*_FILE` variables, never in logs, metric labels, URLs or error
@@ -445,7 +448,8 @@ it. Check:
 - Statement files and other uploads: size, element count and nesting depth are bounded; OFX 2.x (XML) is parsed with
   DTD and external entities disabled; a hostile file ends in a handled error, not a panic, a hang or memory growth.
 - Trust boundaries: limits, quotas and permissions are enforced here, never left to the client or to `bank-bff`
-  alone; `x-client-version` never decides access.
+  alone; `x-client-version` never decides access: it never grants anything and only closes the temporary review
+  login (1.7, FIN-742) for every app version but the one in its flag, on top of the credentials.
 - Secrets in the repository: no real keys, tokens or DSNs with passwords (compose uses throwaway local ones).
 - New dependencies: flag a new library that gets network, storage or data access, so the owner decides on it.
 

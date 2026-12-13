@@ -33,8 +33,8 @@ The owner's latest decision and contracts take precedence over copied template a
 - .github/workflows/codex-cli-review.yml:
   Owner-invoked @openai-review with optional focus. One workflow runs read-only review on the
   restricted macOS runner and publishes inline findings from a separate GitHub-hosted job.
-- scripts/codex_cli_review.py, scripts/test_codex_cli_review.py, docs/codex-cli-review.md:
-  request and publication validation, tests and operating instructions.
+- docs/codex-cli-review.md: operating instructions. The shared workflow, request and
+  publication checks and their tests live in fin-assist/agent-tooling.
 - CHANGELOG.md, docs/releasing.md, .github/workflows/release.yml, scripts/changelog.py: service releases.
 - .github/workflows/deploy-stage.yml, .github/workflows/rollback-stage.yml: manual stage operations on protected main.
 - .github/workflows/deploy.yml: manual request to deploy protected main. See the production section in README.md.

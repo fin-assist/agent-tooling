@@ -5,9 +5,6 @@ import re
 import sys
 import unittest
 
-import yaml
-
-
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "actions/review"))
 from codex_cli_review import (
@@ -31,13 +28,13 @@ class TestRuleSources(unittest.TestCase):
         cls.shared = rule_sections(path.read_text(encoding="utf-8"))
         cls.pages = {}
         for path in directory.iterdir():
-            if path.is_symlink() or not re.fullmatch(r"[a-z0-9-]+\.md", path.name):
+            if path.is_symlink() or not re.fullmatch(r"[a-z0-9_.-]+\.md", path.name) or path.stem in {".", ".."}:
                 raise ValueError(f"Unexpected source {path}")
             cls.pages[path.stem] = path.read_text(encoding="utf-8")
 
     def test_inventory_and_review_rules(self):
-        skills = yaml.safe_load((ROOT / "skills/repositories.yml").read_text(encoding="utf-8"))
         ids = []
+        standard_profiles = 0
         for name, text in self.pages.items():
             with self.subTest(repository=name):
                 source = RULE_SOURCE.match(text)
@@ -45,10 +42,17 @@ class TestRuleSources(unittest.TestCase):
                 ids.append(source[1])
                 result = active_headings(assemble_rules(text[source.end():], self.shared))
                 self.assertEqual(result.count("## Code Review Rules"), 1)
-                if name not in {"go-bff-template", "plainfin-cli"}:
+                links = rule_links(text)
+                if links:
+                    standard_profiles += 1
+                    self.assertIn("review-skill-selection", links)
+                    self.assertIn("mandatory-review-safeguards", links)
                     self.assertEqual(result.count("### Skill selection before review (FIN-421)"), 1)
                     self.assertEqual(result.count("### Minimum sufficient complexity (FIN-421)"), 1)
-        self.assertCountEqual(ids, skills["repositories"].keys())
+        # FIN-747 migrated 19 profiles using both safeguards. Losing all links
+        # in a profile must not silently turn it into a standalone document.
+        self.assertGreaterEqual(standard_profiles, 19)
+        self.assertEqual(len(ids), len(set(ids)))
 
     def test_shared_sections(self):
         usage = {key: set() for key in self.shared}
@@ -63,7 +67,7 @@ class TestRuleSources(unittest.TestCase):
         key = "review-skill-selection"
         edited = {**self.shared, key: self.shared[key] + "Update\n"}
         changed = {n for n, p in self.pages.items() if assemble_rules(p, self.shared) != assemble_rules(p, edited)}
-        self.assertEqual(changed, self.pages.keys() - {"go-bff-template", "plainfin-cli"})
+        self.assertEqual(changed, {n for n, p in self.pages.items() if key in rule_links(p)})
 
     def test_heading_inside_shared_example_cannot_split_a_rule(self):
         for fence in ("```", "~~~~"):

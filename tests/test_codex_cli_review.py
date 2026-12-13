@@ -144,9 +144,11 @@ class TestCommentRequests(unittest.TestCase):
             "github.ref == 'refs/heads/main'", "github.ref_protected",
             "github.actor_id == '10077243'", "github.triggering_actor == 'avtomon'",
             "github.event.issue.pull_request", "github.workflow_ref == format(",
-            "github.repository_id == '1436974551'", "github.repository_id == '1466483276'",
         ):
             self.assertIn(requirement, guard)
+        for expression in (guard, workflow["concurrency"]["group"]):
+            self.assertIn("github.repository_owner == 'fin-assist'", expression)
+            self.assertNotIn("github.repository_id", expression)
         self.assertEqual(jobs["review"]["runs-on"], {"group": "bank-bff-codex-cli-pilot", "labels": "macOS"})
         self.assertEqual(jobs["review"]["timeout-minutes"], "10")
         self.assertEqual(jobs["review"]["permissions"], {"contents": "read", "pull-requests": "read"})
@@ -328,9 +330,37 @@ class TestSharedMaterials(unittest.TestCase):
                             source_prompt(self.pull, [], "", "local rules")
                     target.write_text((ROOT / name).read_text())
 
+    def test_new_organization_repository_uses_shared_and_base_rules(self):
+        base = "## Code Review Rules\nCheck the new service."
+        for name in ("new-project", "New_Project.v2", ".github"):
+            with self.subTest(name=name), patch.dict(os.environ, {
+                "GITHUB_REPOSITORY": f"fin-assist/{name}", "GITHUB_REPOSITORY_ID": "999999",
+            }):
+                prompt = source_prompt(self.pull, [], "", base)
+                self.assertIn((ROOT / "rules/AGENTS.md").read_text().strip(), prompt)
+                self.assertEqual(prompt.count(base), 1)
+                self.assertNotIn("Additional central repository rules", prompt)
+        with patch.dict(os.environ, {"GITHUB_REPOSITORY": "other/new-project"}):
+            with self.assertRaisesRegex(ValueError, "Invalid repository"):
+                source_prompt(self.pull, [], "", base)
+
+    def test_missing_profile_requires_an_intact_directory(self):
+        from codex_cli_review import repository_rules
+
+        with tempfile.TemporaryDirectory() as directory, patch("codex_cli_review.ROOT", Path(directory)):
+            profiles = Path(directory) / "rules/repositories"
+            profiles.parent.mkdir()
+            with self.assertRaisesRegex(ValueError, "rules/repositories"):
+                repository_rules()
+            profiles.symlink_to(profiles.parent)
+            with self.assertRaisesRegex(ValueError, "rules/repositories"):
+                repository_rules()
+            profiles.unlink()
+            profiles.mkdir()
+            self.assertIsNone(repository_rules())
+
     def test_repository_identity_and_missing_sources_fail_closed(self):
-        for name, repo_id in (("go-ci", "1466483276"), ("go-ci", ""), ("unknown", "1436974551"),
-                              ("../go-ci", "1436974551"), ("agent-tooling", "1436974551")):
+        for name, repo_id in (("go-ci", "1466483276"), ("go-ci", ""), ("../go-ci", "1436974551")):
             with self.subTest(name=name, repo_id=repo_id), patch.dict(os.environ, {
                 "GITHUB_REPOSITORY": f"fin-assist/{name}", "GITHUB_REPOSITORY_ID": repo_id,
             }), self.assertRaises(ValueError):
@@ -340,7 +370,12 @@ class TestSharedMaterials(unittest.TestCase):
             for name in ("rules/AGENTS.md", "prompts/review.md", "rules/repositories/go-ci.md", "rules/shared.md"):
                 target = Path(directory) / name
                 target.parent.mkdir(parents=True, exist_ok=True)
-                if name.startswith(("rules/repositories/", "rules/shared")):
+                if name == "rules/repositories/go-ci.md":
+                    target.symlink_to(target.parent / "missing.md")
+                    with self.assertRaisesRegex(ValueError, "indirect"):
+                        source_prompt(self.pull, [], "", "Base rules")
+                    target.unlink()
+                if name == "rules/shared.md":
                     with self.assertRaisesRegex(ValueError, name):
                         source_prompt(self.pull, [], "", "Base rules")
                 target.write_bytes((ROOT / name).read_bytes())
@@ -521,9 +556,7 @@ class TestSharedMaterials(unittest.TestCase):
                     repository_rules()
 
     def test_self_review_uses_own_instructions_and_preserves_base(self):
-        with patch.dict(os.environ, {
-            "GITHUB_REPOSITORY": "fin-assist/agent-tooling", "GITHUB_REPOSITORY_ID": "1493981490",
-        }):
+        with patch.dict(os.environ, {"GITHUB_REPOSITORY": "fin-assist/agent-tooling"}):
             base = (ROOT / "AGENTS.md").read_text()
             prompt = source_prompt(self.pull, [], "", base)
             self.assertIn(base, prompt)

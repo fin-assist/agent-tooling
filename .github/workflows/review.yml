@@ -11,8 +11,6 @@ concurrency:
     ${{
         github.event_name == 'issue_comment' &&
         github.repository_owner == 'fin-assist' &&
-        (github.repository_id == '1436974551' || github.repository_id == '1466483276' ||
-         github.repository_id == '1493981490') &&
         github.workflow_ref == format('{0}/.github/workflows/codex-cli-review.yml@refs/heads/main', github.repository) &&
         github.ref == 'refs/heads/main' &&
         github.ref_protected &&
@@ -34,8 +32,6 @@ jobs:
     if: >-
       github.event_name == 'issue_comment' &&
       github.repository_owner == 'fin-assist' &&
-      (github.repository_id == '1436974551' || github.repository_id == '1466483276' ||
-       github.repository_id == '1493981490') &&
       github.workflow_ref == format('{0}/.github/workflows/codex-cli-review.yml@refs/heads/main', github.repository) &&
       github.ref == 'refs/heads/main' &&
       github.ref_protected &&
