@@ -17,6 +17,14 @@ class TestSnapshot(unittest.TestCase):
         self.assertTrue(not manifest.is_symlink() and manifest.is_file())
         self.manifest = json.loads(manifest.read_text(encoding="utf-8"))
         go = self.manifest["go"]
+        self.assertCountEqual(go["licenses"], ["licenses/go-Apache-2.0.txt", "licenses/go-THIRD_PARTY_NOTICES.md"])
+        self.assertEqual(
+            {path: self.manifest["files_sha256"][path] for path in go["licenses"]},
+            {
+                "licenses/go-Apache-2.0.txt": "cfcbcc1445506ef418c51e5c5a412deee7c088ce3d878a380c8a289393392b5e",
+                "licenses/go-THIRD_PARTY_NOTICES.md": "b623569fa1faab204b26f003fa3895945fd6da06018d12ae420dae5248106cda",
+            },
+        )
         # Pin the original guides and references independently of the manifest.
         files = {p: h for p, h in self.manifest["files_sha256"].items()
                  if p.startswith(("vendor/go-", "vendor/review-go-")) and p.endswith(".md")}
