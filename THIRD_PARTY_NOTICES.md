@@ -2,9 +2,9 @@
 
 ## Engineering Suite 1.1.1
 
-При переносе каждого профиля копируйте его каталог целиком со справочниками
-и обоими уведомлениями MIT. В таблице приведён пример первого профиля.
-Поле `intermediary_ref` ссылается на общую запись о поставщике в том же JSON.
+Копируйте каталог целиком с обоими уведомлениями MIT. Для наблюдаемости
+обязательно приложите приоритетное уточнение `review_note` из [снимка](skills/snapshot.json).
+В таблице дан пример первого профиля. `intermediary_ref` указывает на поставщика в том же JSON.
 
 - [code-review-and-quality](skills/vendor/code-review-and-quality/)
 - [security-and-hardening](skills/vendor/security-and-hardening/)

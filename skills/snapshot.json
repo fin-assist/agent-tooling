@@ -9,10 +9,7 @@
         "references/observability-checklist.md"
       ],
       "license": "MIT",
-      "licenses": [
-        "licenses/addyosmani-MIT.txt",
-        "licenses/engineering-suite-MIT.txt"
-      ],
+      "licenses": ["licenses/addyosmani-MIT.txt", "licenses/engineering-suite-MIT.txt"],
       "snapshot": "2026-11-04",
       "notice_source": {
         "url": "https://github.com/addyosmani/agent-skills/blob/6ca0cd7db39b41b1c37e26d335c507ee92382c6d/LICENSE",
@@ -25,7 +22,7 @@
         "vendor/observability-and-instrumentation/references/observability-checklist.md"
       ],
       "intermediary_ref": "#/skills/code-review-and-quality/intermediary",
-      "review_note": "Tail sampling can retain all error traces only if all reach the sampler. Earlier head sampling may discard them. Applies to the guide and checklist."
+      "review_note": "Guide and checklist: tail sampling can keep all error traces only if none are lost earlier, including to head sampling."
     },
     "security-and-hardening": {
       "url": "https://github.com/addyosmani/agent-skills",
@@ -37,10 +34,7 @@
         "references/security-checklist.md"
       ],
       "license": "MIT",
-      "licenses": [
-        "licenses/addyosmani-MIT.txt",
-        "licenses/engineering-suite-MIT.txt"
-      ],
+      "licenses": ["licenses/addyosmani-MIT.txt", "licenses/engineering-suite-MIT.txt"],
       "snapshot": "2026-11-04",
       "notice_source": {
         "url": "https://github.com/addyosmani/agent-skills/blob/301b02b12bff98e4688e6984af6556802322bbde/LICENSE",
