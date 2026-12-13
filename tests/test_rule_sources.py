@@ -11,10 +11,14 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "actions/review"))
 from codex_cli_review import (
-    LOCAL_SECTION, RULE_SOURCE, assemble_rules, rule_links, rule_sections,
+    LOCAL_SECTION, RULE_SOURCE, assemble_rules, instruction_sections, rule_links, rule_sections,
 )
 
 RULES = ROOT / "rules"
+
+
+def active_headings(text):
+    return [path[-1] for path, _ in instruction_sections(text) if path]
 
 
 class TestRuleSources(unittest.TestCase):
@@ -39,7 +43,7 @@ class TestRuleSources(unittest.TestCase):
                 source = RULE_SOURCE.match(text)
                 self.assertIsNotNone(source)
                 ids.append(source[1])
-                result = assemble_rules(text[source.end():], self.shared).splitlines()
+                result = active_headings(assemble_rules(text[source.end():], self.shared))
                 self.assertEqual(result.count("## Code Review Rules"), 1)
                 if name not in {"go-bff-template", "plainfin-cli"}:
                     self.assertEqual(result.count("### Skill selection before review (FIN-421)"), 1)
@@ -82,6 +86,12 @@ class TestRuleSources(unittest.TestCase):
         self.assertEqual(rule_links(example + link), ["one"])
         shared = rule_sections("# One\n\n" + example + "\nCheck.\n")
         self.assertEqual(assemble_rules(link + LOCAL_SECTION, shared), example + "\nCheck.\n" + LOCAL_SECTION)
+
+    def test_inventory_ignores_review_headings_in_examples(self):
+        example = "```md\n## Code Review Rules\n```\n"
+        page = "## Code Review Rules\n\nVerify rollback.\n\n" + example + LOCAL_SECTION
+        self.assertEqual(active_headings(assemble_rules(page, {})).count("## Code Review Rules"), 1)
+        self.assertNotIn("## Code Review Rules", active_headings(assemble_rules(example + LOCAL_SECTION, {})))
 
     def test_invalid_sources_fail(self):
         for text in ("# A\n\n", "# A\n\none\n# A\n\ntwo\n", "# A\n\n[a](../shared.md#a)\n"):

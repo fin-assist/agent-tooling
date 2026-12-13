@@ -436,6 +436,38 @@ class TestSharedMaterials(unittest.TestCase):
         self.assertIn("Check signatures.", extra)
         self.assertIn("Verify rollback.", extra)
 
+    def test_changed_intro_keeps_the_entire_list(self):
+        from codex_cli_review import additional_rules
+        base = "## Code Review Rules\n\nOnly on releases.\n\n- Check A.\n- Check B."
+        extra = additional_rules(base.replace("Only on releases", "On every branch"), base)
+        for text in ("On every branch.", "Check A.", "Check B."):
+            self.assertEqual(extra.count(text), 1)
+
+    def test_item_owns_indented_continuations_and_examples(self):
+        from codex_cli_review import additional_rules
+        title = "## Code Review Rules\n\n"
+        for part in ("  Only on release branches.", "  ```sh\n  echo example\n  ```"):
+            with self.subTest(part=part):
+                base = title + "- Check rollout.\n\n" + part
+                edited = base.replace("rollout", "rollback")
+                self.assertIn(part, additional_rules(edited, base))
+                extended = base + "\n\n- Check rollback.\n\n" + part
+                extra = additional_rules(extended, base + "\n\n- Check rollback.")
+                self.assertIn("- Check rollback.", extra)
+                self.assertIn(part, extra)
+                self.assertNotIn("Check rollout.", extra)
+
+    def test_example_does_not_detach_nested_items(self):
+        from codex_cli_review import additional_rules
+        base = ("## Code Review Rules\n\n- Only on release branches:\n\n"
+                "  ```text\n  Example\n  ```\n\n  - Check deployments.\n    - Check rollout.")
+        extra = additional_rules(base + "\n    - Verify rollback.", base)
+        self.assertIn("- Only on release branches:", extra)
+        self.assertIn("  - Check deployments.", extra)
+        self.assertIn("    - Verify rollback.", extra)
+        self.assertNotIn("Example", extra)
+        self.assertNotIn("Check rollout.", extra)
+
     def test_self_review_uses_own_instructions_and_preserves_base(self):
         with patch.dict(os.environ, {
             "GITHUB_REPOSITORY": "fin-assist/agent-tooling", "GITHUB_REPOSITORY_ID": "1493981490",

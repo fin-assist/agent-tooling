@@ -40,7 +40,7 @@ SHA = re.compile(r"[a-f0-9]{40}")
 
 RULE_SOURCE = re.compile(r"<!-- GitHub repository ([1-9][0-9]*) at [0-9a-f]{40} -->\n")
 RULE_LINK = re.compile(r"(?m)^\[([^\]\n]+)\]\(\.\./shared\.md#([a-z0-9-]+)\)\n")
-LIST_ITEM = re.compile(r"^( {0,3})(?:[-+*]|[0-9]{1,9}[.)])[ \t]+")
+LIST_ITEM = re.compile(r"^[ \t]*(?:[-+*]|[0-9]{1,9}[.)])[ \t]+")
 LOCAL_SECTION = "<!-- local-only -->\n"
 
 FINDING_PROPERTIES = {
@@ -378,18 +378,24 @@ def instruction_sections(text):
 
 
 def contextual_blocks(blocks):
-    """Distinguish identical list items under different conditions."""
-    parents = {}
+    """Keep the lead paragraph and list ancestry, including across blank lines."""
+    lead = ()
+    items = []
     for example, text in blocks:
-        item = None if example else LIST_ITEM.match(text)
-        if item:
-            indent = len(item[1])
-            parents = {depth: value for depth, value in parents.items() if depth < indent}
-            yield example, tuple(parents.values()), text
-            parents[indent] = text
+        first_line = text.partition("\n")[0].expandtabs(4)
+        indent = len(first_line) - len(first_line.lstrip(" "))
+        while items and indent < items[-1][0]:
+            items.pop()
+        item = None if example else LIST_ITEM.match(first_line)
+        if item or items:
+            parents = lead + tuple(parent for _, parent in items)
+            yield example, parents, text
+            if item:
+                # The marker width determines where this item's children can start.
+                items.append((item.end(), text))
         else:
-            parents = {-1: text} if not example and text.rstrip().endswith(":") else {}
             yield example, (), text
+            lead = () if example else (text,)
 
 
 def additional_rules(central, base):
