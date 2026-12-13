@@ -407,6 +407,35 @@ class TestSharedMaterials(unittest.TestCase):
         example = "````text\n```\n## Code Review Rules\n~~~\n````"
         self.assertIn(example, additional_rules(example + "\n## Code Review Rules\nCheck.", ""))
 
+    def test_only_complete_instructions_can_displace_a_rule(self):
+        from codex_cli_review import additional_rules
+        title = "## Code Review Rules\n\n"
+        base = title + "Only for release branches:\nVerify rollback.\n"
+        self.assertIn("Verify rollback.", additional_rules(title + "Verify rollback.", base))
+        with self.assertRaisesRegex(ValueError, "Code Review Rules"):
+            additional_rules(title + "```\nVerify rollback.\n```\n", base)
+
+    def test_list_items_keep_continuations_without_repeating_other_items(self):
+        from codex_cli_review import additional_rules
+        for first, second in (("-", "-"), ("1.", "2."), ("*", "*")):
+            base = f"## Code Review Rules\n\n{first} Check releases\n  including rollback.\n"
+            new = f"{second} Check permissions\n  on publication."
+            self.assertEqual(additional_rules(base + new, base), "## Code Review Rules\n\n" + new)
+            changed = base.replace("rollback", "upgrade")
+            self.assertIn("Check releases\n  including upgrade.", additional_rules(changed, base))
+
+    def test_nested_checks_retain_their_condition(self):
+        from codex_cli_review import additional_rules
+        title = "## Code Review Rules\n\n"
+        base = title + "- Only on releases:\n  - Verify rollout."
+        updated = base.replace("Only on releases", "On every branch")
+        self.assertIn("Verify rollout.", additional_rules(updated, base))
+        extra = additional_rules(base + "\n  - Verify rollback.\n  - Check signatures.", base)
+        self.assertEqual(extra.count("Only on releases:"), 1)
+        self.assertNotIn("Verify rollout.", extra)
+        self.assertIn("Check signatures.", extra)
+        self.assertIn("Verify rollback.", extra)
+
     def test_self_review_uses_own_instructions_and_preserves_base(self):
         with patch.dict(os.environ, {
             "GITHUB_REPOSITORY": "fin-assist/agent-tooling", "GITHUB_REPOSITORY_ID": "1493981490",

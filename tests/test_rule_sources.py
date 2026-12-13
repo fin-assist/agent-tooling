@@ -11,7 +11,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "actions/review"))
 from codex_cli_review import (
-    LOCAL_SECTION, RULE_LINK, RULE_SOURCE, assemble_rules, rule_sections,
+    LOCAL_SECTION, RULE_SOURCE, assemble_rules, rule_links, rule_sections,
 )
 
 RULES = ROOT / "rules"
@@ -49,7 +49,7 @@ class TestRuleSources(unittest.TestCase):
     def test_shared_sections(self):
         usage = {key: set() for key in self.shared}
         for name, text in self.pages.items():
-            for _, key in RULE_LINK.findall(text):
+            for key in rule_links(text):
                 self.assertNotIn(name, usage[key])
                 usage[key].add(name)
         for key, names in usage.items():
@@ -67,6 +67,21 @@ class TestRuleSources(unittest.TestCase):
                 body = f"Read the example.\n\n{fence}sh\n# Example\n\ntrue\n{fence}\n\nCheck rollback.\n"
                 self.assertEqual(rule_sections("# One\n\n" + body + "\n# Two\n\nNext.\n"),
                                  {"one": body, "two": "Next.\n"})
+
+    def test_indented_markers_do_not_open_or_close_examples(self):
+        for indent in ("    ", "\t"):
+            body = f"```sh\n{indent}```\n# Still code\n\ntrue\n   ```\n\nCheck rollback.\n"
+            self.assertEqual(rule_sections("# One\n\n" + body), {"one": body})
+            text = f"# One\n\n{indent}```\n\n# Two\n\nNext.\n"
+            self.assertEqual(rule_sections(text)["two"], "Next.\n")
+
+    def test_links_in_examples_are_neither_subscriptions_nor_nested_includes(self):
+        link = "[One](../shared.md#one)\n"
+        example = f"```md\n{link}```\n"
+        self.assertEqual(rule_links(example), [])
+        self.assertEqual(rule_links(example + link), ["one"])
+        shared = rule_sections("# One\n\n" + example + "\nCheck.\n")
+        self.assertEqual(assemble_rules(link + LOCAL_SECTION, shared), example + "\nCheck.\n" + LOCAL_SECTION)
 
     def test_invalid_sources_fail(self):
         for text in ("# A\n\n", "# A\n\none\n# A\n\ntwo\n", "# A\n\n[a](../shared.md#a)\n"):

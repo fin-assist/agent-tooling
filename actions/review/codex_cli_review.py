@@ -40,6 +40,7 @@ SHA = re.compile(r"[a-f0-9]{40}")
 
 RULE_SOURCE = re.compile(r"<!-- GitHub repository ([1-9][0-9]*) at [0-9a-f]{40} -->\n")
 RULE_LINK = re.compile(r"(?m)^\[([^\]\n]+)\]\(\.\./shared\.md#([a-z0-9-]+)\)\n")
+LIST_ITEM = re.compile(r"^( {0,3})(?:[-+*]|[0-9]{1,9}[.)])[ \t]+")
 LOCAL_SECTION = "<!-- local-only -->\n"
 
 FINDING_PROPERTIES = {
@@ -261,16 +262,16 @@ def markdown_parts(text):
     """Yield a normal line or a complete fenced example, keeping original line breaks."""
     lines = iter(text.splitlines(keepends=True))
     for line in lines:
-        opening = re.match(r"[ \t]*(`{3,}|~{3,})", line)
-        if not opening:
+        opening = re.match(r" {0,3}(`{3,}|~{3,})(.*)", line)
+        if not opening or (opening[1][0] == "`" and "`" in opening[2]):
             yield False, line
             continue
         marker = opening[1]
+        closing = re.compile(r" {0,3}" + marker + marker[0] + r"*[ \t]*\n?")
         example = [line]
         for line in lines:
             example.append(line)
-            closing = line.strip()
-            if len(closing) >= len(marker) and not closing.strip(marker[0]):
+            if closing.fullmatch(line):
                 break
         yield True, "".join(example)
 
@@ -286,17 +287,23 @@ def rule_sections(text, selected=None):
             lines = []
             sections.append((part[2:].rstrip("\n"), lines))
         else:
-            lines.append(part)
+            lines.append((example, part))
     for title, lines in sections:
         key = title.lower().replace(" ", "-")
         if selected is not None and key not in selected:
             continue
-        body = "".join(lines).rstrip("\n")
+        body = "".join(line for _, line in lines).rstrip("\n")
         if (not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", key) or key in result
-                or not body.startswith("\n") or not body.strip() or "shared.md" in body):
+                or not body.startswith("\n") or not body.strip()
+                or any(not code and "shared.md" in line for code, line in lines)):
             raise ValueError(f"Invalid, empty or duplicate section {title!r}")
         result[key] = body[1:] + "\n"
     return result
+
+
+def rule_links(page):
+    return [match[2] for code, line in markdown_parts(page)
+            if not code and (match := RULE_LINK.fullmatch(line))]
 
 
 def assemble_rules(page, shared):
@@ -334,8 +341,7 @@ def repository_rules():
     if not source or source[1] != repo_id:
         raise ValueError(f"Missing or mismatched repository ID in {path}.")
     page = page[source.end():]
-    selected = {link[2] for code, line in markdown_parts(page)
-                if not code and (link := RULE_LINK.fullmatch(line))}
+    selected = set(rule_links(page))
     shared = rule_sections(required_text("rules/shared.md"), selected) if selected else {}
     return assemble_rules(page, shared)
 
@@ -363,34 +369,53 @@ def instruction_sections(text):
         elif not part.strip() or part == LOCAL_SECTION:
             finish_paragraph()
         else:
+            # Keep each list item with its continuation lines.
+            if LIST_ITEM.match(part):
+                finish_paragraph()
             paragraph.append(part)
     finish_paragraph()
     yield tuple(headings.values()), blocks
+
+
+def contextual_blocks(blocks):
+    """Distinguish identical list items under different conditions."""
+    parents = {}
+    for example, text in blocks:
+        item = None if example else LIST_ITEM.match(text)
+        if item:
+            indent = len(item[1])
+            parents = {depth: value for depth, value in parents.items() if depth < indent}
+            yield example, tuple(parents.values()), text
+            parents[indent] = text
+        else:
+            parents = {-1: text} if not example and text.rstrip().endswith(":") else {}
+            yield example, (), text
 
 
 def additional_rules(central, base):
     """Retain the complete base and add only missing blocks under the same headings."""
     existing = {}
     for path, blocks in instruction_sections(base):
-        existing.setdefault(path, []).extend(blocks)
+        existing.setdefault(path, set()).update(contextual_blocks(blocks))
     additions = []
     review_sections = 0
     has_review_rules = False
     for path, blocks in instruction_sections(central):
         if path and path[-1] == "## Code Review Rules":
             review_sections += 1
-        if "## Code Review Rules" in path and blocks:
+        if "## Code Review Rules" in path and any(not example for example, _ in blocks):
             has_review_rules = True
-        original = existing.get(path, [])
+        original = existing.get(path, set())
         missing = []
-        for example, text in blocks:
-            if (example, text) in original:
+        emitted = ()
+        for example, parents, text in contextual_blocks(blocks):
+            if (example, parents, text) in original:
                 continue
-            # A local-only insertion can split a list. Never search inside examples.
-            if not example and any(not code and "\n" + text + "\n" in "\n" + body + "\n"
-                                   for code, body in original):
-                continue
+            for index, parent in enumerate(parents):
+                if emitted[:index + 1] != parents[:index + 1]:
+                    missing.append(parent)
             missing.append(text)
+            emitted = (*parents, text)
         if missing:
             additions.append("\n\n".join([*path, *missing]))
     if review_sections != 1 or not has_review_rules:
