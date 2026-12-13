@@ -11,14 +11,14 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "actions/review"))
 from codex_cli_review import (
-    LOCAL_SECTION, RULE_SOURCE, assemble_rules, instruction_sections, rule_links, rule_sections,
+    LOCAL_SECTION, RULE_SOURCE, assemble_rules, rule_links, rule_sections, validated_sections,
 )
 
 RULES = ROOT / "rules"
 
 
 def active_headings(text):
-    return [path[-1] for path, _ in instruction_sections(text) if path]
+    return [path[-1] for path, _ in validated_sections(text) if path]
 
 
 class TestRuleSources(unittest.TestCase):
@@ -91,7 +91,13 @@ class TestRuleSources(unittest.TestCase):
         example = "```md\n## Code Review Rules\n```\n"
         page = "## Code Review Rules\n\nVerify rollback.\n\n" + example + LOCAL_SECTION
         self.assertEqual(active_headings(assemble_rules(page, {})).count("## Code Review Rules"), 1)
-        self.assertNotIn("## Code Review Rules", active_headings(assemble_rules(example + LOCAL_SECTION, {})))
+        with self.assertRaisesRegex(ValueError, "Code Review Rules"):
+            active_headings(assemble_rules(example + LOCAL_SECTION, {}))
+
+    def test_inventory_rejects_an_example_without_active_review_rules(self):
+        page = "## Code Review Rules\n\n### Security\n\n```\nCheck access.\n```\n" + LOCAL_SECTION
+        with self.assertRaisesRegex(ValueError, "Code Review Rules"):
+            active_headings(assemble_rules(page, {}))
 
     def test_invalid_sources_fail(self):
         for text in ("# A\n\n", "# A\n\none\n# A\n\ntwo\n", "# A\n\n[a](../shared.md#a)\n"):

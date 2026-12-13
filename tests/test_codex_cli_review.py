@@ -468,6 +468,16 @@ class TestSharedMaterials(unittest.TestCase):
         self.assertNotIn("Example", extra)
         self.assertNotIn("Check rollout.", extra)
 
+    def test_nested_checks_include_all_parent_paragraphs(self):
+        from codex_cli_review import additional_rules
+        title = "## Code Review Rules\n\n"
+        scope = "- Deployment checks:\n\n  Only on release branches."
+        base = title + scope + "\n\n  - Verify rollback."
+        changed = base.replace("Only on release branches.", "On every branch.")
+        self.assertEqual(additional_rules(changed, base), changed)
+        extra = additional_rules(base + "\n  - Verify signature.", base)
+        self.assertEqual(extra, title + scope + "\n\n  - Verify signature.")
+
     def test_self_review_uses_own_instructions_and_preserves_base(self):
         with patch.dict(os.environ, {
             "GITHUB_REPOSITORY": "fin-assist/agent-tooling", "GITHUB_REPOSITORY_ID": "1493981490",

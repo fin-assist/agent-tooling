@@ -388,14 +388,32 @@ def contextual_blocks(blocks):
             items.pop()
         item = None if example else LIST_ITEM.match(first_line)
         if item or items:
-            parents = lead + tuple(parent for _, parent in items)
+            parents = lead + tuple(part for _, parts in items for part in parts)
             yield example, parents, text
             if item:
                 # The marker width determines where this item's children can start.
-                items.append((item.end(), text))
+                items.append((item.end(), [text]))
+            elif not example:
+                # A continuation can narrow the scope of subsequent child checks.
+                items[-1][1].append(text)
         else:
             yield example, (), text
             lead = () if example else (text,)
+
+
+def validated_sections(central):
+    """Apply the same review policy requirements during inventory checks and live review."""
+    sections = list(instruction_sections(central))
+    review_sections = 0
+    has_review_rules = False
+    for path, blocks in sections:
+        if path and path[-1] == "## Code Review Rules":
+            review_sections += 1
+        if "## Code Review Rules" in path and any(not example for example, _ in blocks):
+            has_review_rules = True
+    if review_sections != 1 or not has_review_rules:
+        raise ValueError("Missing, empty or duplicate central Code Review Rules.")
+    return sections
 
 
 def additional_rules(central, base):
@@ -404,13 +422,7 @@ def additional_rules(central, base):
     for path, blocks in instruction_sections(base):
         existing.setdefault(path, set()).update(contextual_blocks(blocks))
     additions = []
-    review_sections = 0
-    has_review_rules = False
-    for path, blocks in instruction_sections(central):
-        if path and path[-1] == "## Code Review Rules":
-            review_sections += 1
-        if "## Code Review Rules" in path and any(not example for example, _ in blocks):
-            has_review_rules = True
+    for path, blocks in validated_sections(central):
         original = existing.get(path, set())
         missing = []
         emitted = ()
@@ -424,8 +436,6 @@ def additional_rules(central, base):
             emitted = (*parents, text)
         if missing:
             additions.append("\n\n".join([*path, *missing]))
-    if review_sections != 1 or not has_review_rules:
-        raise ValueError("Missing, empty or duplicate central Code Review Rules.")
     return "\n\n".join(additions)
 
 
