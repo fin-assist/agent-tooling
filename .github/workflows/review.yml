@@ -11,18 +11,6 @@ concurrency:
     ${{
         github.event_name == 'issue_comment' &&
         github.repository_owner == 'fin-assist' &&
-        (github.repository_id == '1418924994' || github.repository_id == '1424426113' ||
-         github.repository_id == '1424429483' || github.repository_id == '1424430396' ||
-         github.repository_id == '1424430715' || github.repository_id == '1424431053' ||
-         github.repository_id == '1424431954' || github.repository_id == '1424449025' ||
-         github.repository_id == '1424449382' || github.repository_id == '1424449764' ||
-         github.repository_id == '1424616665' || github.repository_id == '1424617150' ||
-         github.repository_id == '1428794655' || github.repository_id == '1432141734' ||
-         github.repository_id == '1432967615' || github.repository_id == '1432968201' ||
-         github.repository_id == '1432968515' || github.repository_id == '1436974551' ||
-         github.repository_id == '1455499666' || github.repository_id == '1466483276' ||
-         github.repository_id == '1472981693' || github.repository_id == '1475521493' ||
-         github.repository_id == '1493981490') &&
         github.workflow_ref == format('{0}/.github/workflows/codex-cli-review.yml@refs/heads/main', github.repository) &&
         github.ref == 'refs/heads/main' &&
         github.ref_protected &&
@@ -44,18 +32,6 @@ jobs:
     if: >-
       github.event_name == 'issue_comment' &&
       github.repository_owner == 'fin-assist' &&
-      (github.repository_id == '1418924994' || github.repository_id == '1424426113' ||
-       github.repository_id == '1424429483' || github.repository_id == '1424430396' ||
-       github.repository_id == '1424430715' || github.repository_id == '1424431053' ||
-       github.repository_id == '1424431954' || github.repository_id == '1424449025' ||
-       github.repository_id == '1424449382' || github.repository_id == '1424449764' ||
-       github.repository_id == '1424616665' || github.repository_id == '1424617150' ||
-       github.repository_id == '1428794655' || github.repository_id == '1432141734' ||
-       github.repository_id == '1432967615' || github.repository_id == '1432968201' ||
-       github.repository_id == '1432968515' || github.repository_id == '1436974551' ||
-       github.repository_id == '1455499666' || github.repository_id == '1466483276' ||
-       github.repository_id == '1472981693' || github.repository_id == '1475521493' ||
-       github.repository_id == '1493981490') &&
       github.workflow_ref == format('{0}/.github/workflows/codex-cli-review.yml@refs/heads/main', github.repository) &&
       github.ref == 'refs/heads/main' &&
       github.ref_protected &&

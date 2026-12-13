@@ -356,18 +356,22 @@ def assemble_rules(page, shared):
 
 
 def repository_rules():
-    """Only the verified GitHub identity and the action's own revision select policy."""
-    repo_id = os.environ.get("GITHUB_REPOSITORY_ID")
-    if repository() == "fin-assist/agent-tooling" and repo_id == "1493981490":
+    """Look up optional additions for a caller already authorized by organization."""
+    owner, _, name = repository().partition("/")
+    if owner != ORGANIZATION or not re.fullmatch(r"[a-zA-Z0-9_.-]+", name) or name in {".", ".."}:
+        raise ValueError("Invalid repository for central rules.")
+    if name.lower() == "agent-tooling":
         return required_text("AGENTS.md")
 
-    match = re.fullmatch(r"fin-assist/([a-z0-9-]+)", repository())
-    if not match:
-        raise ValueError("Invalid repository for central rules.")
-    path = f"rules/repositories/{match[1]}.md"
+    path = f"rules/repositories/{name.lower()}.md"
+    # A broken symlink or unreadable file must not look like an absent profile.
+    try:
+        (ROOT / path).lstat()
+    except FileNotFoundError:
+        return None
     page = required_text(path) + "\n"
     source = RULE_SOURCE.match(page)
-    if not source or source[1] != repo_id:
+    if not source or source[1] != os.environ.get("GITHUB_REPOSITORY_ID"):
         raise ValueError(f"Missing or mismatched repository ID in {path}.")
     page = page[source.end():]
     selected = set(rule_links(page))
@@ -503,9 +507,11 @@ def source_prompt(pull, files, focus, rules):
     names = {name for _, name, _, _ in Formatter().parse(template) if name is not None}
     if names != fields.keys():
         raise ValueError("Missing or unexpected fields in prompts/review.md.")
-    extra = additional_rules(repository_rules(), rules)
-    if extra:
-        fields["shared_rules"] += "\n\nAdditional central repository rules\n" + extra
+    central = repository_rules()
+    if central is not None:
+        extra = additional_rules(central, rules)
+        if extra:
+            fields["shared_rules"] += "\n\nAdditional central repository rules\n" + extra
     return template.format_map(fields) + "\n"
 
 
