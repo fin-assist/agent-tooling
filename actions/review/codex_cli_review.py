@@ -216,7 +216,7 @@ def review_context(pull):
     base_sha = pull["base"]["sha"]
     base = revision_texts(base_sha, [RULES_PATH, RELEASE_RULES_PATH])
     rules = base.get(RULES_PATH, "")
-    if not any(path and path[-1] == "## Code Review Rules" for path, _ in instruction_sections(rules)):
+    if not has_review_instructions(instruction_sections(rules)):
         raise ValueError("The PR base has no readable Code Review Rules in AGENTS.md.")
     if release_rules := base.get(RELEASE_RULES_PATH):
         rules += f"\n\n# {RELEASE_RULES_PATH}\n{release_rules}"
@@ -445,17 +445,19 @@ def contextual_blocks(blocks):
         yield (scope, complete[i]), required
 
 
+def has_review_instructions(sections):
+    return any(
+        LIST_ITEM.sub("", text, count=1).strip()
+        for path, blocks in sections if "## Code Review Rules" in path
+        for example, text in blocks if not example
+    )
+
+
 def validated_sections(central):
     """Apply the same review policy requirements during inventory checks and live review."""
     sections = list(instruction_sections(central))
-    review_sections = 0
-    instructions = []
-    for path, blocks in sections:
-        if path and path[-1] == "## Code Review Rules":
-            review_sections += 1
-        if "## Code Review Rules" in path:
-            instructions.extend(LIST_ITEM.sub("", text, count=1) for example, text in blocks if not example)
-    if review_sections != 1 or not any(text.strip() for text in instructions):
+    review_sections = sum(1 for path, _ in sections if path and path[-1] == "## Code Review Rules")
+    if review_sections != 1 or not has_review_instructions(sections):
         raise ValueError("Missing, empty or duplicate central Code Review Rules.")
     return sections
 
@@ -480,8 +482,8 @@ def additional_rules(central, base):
 
 def source_prompt(pull, files, focus, rules):
     shared = required_text("rules/AGENTS.md")
-    if "## Code Review Rules" not in shared.splitlines():
-        raise ValueError("Missing Code Review Rules in rules/AGENTS.md.")
+    if not has_review_instructions(instruction_sections(shared)):
+        raise ValueError("Missing or empty Code Review Rules in rules/AGENTS.md.")
     template = required_text("prompts/review.md")
     fields = {
         "repository": repository(), "number": pull["number"], "shared_sha": shared_sha(),
