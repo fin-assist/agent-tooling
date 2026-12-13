@@ -94,6 +94,10 @@ class TestSnapshot(unittest.TestCase):
         data = self.files["licenses/addyosmani-MIT.txt"]
         self.assert_notice_blob(data, source)
 
+    def test_sampling_note(self):
+        skill = self.manifest["skills"]["observability-and-instrumentation"]
+        self.assertEqual(skill["review_note"], "Guide and checklist: tail sampling can keep all error traces only if none are lost earlier, including to head sampling.")
+
     def test_engineering_profiles_keep_both_original_notices(self):
         for name in ("observability-and-instrumentation", "security-and-hardening"):
             with self.subTest(skill=name):

@@ -4,10 +4,7 @@
       "url": "https://github.com/addyosmani/agent-skills",
       "comparison_revision": "6ca0cd7db39b41b1c37e26d335c507ee92382c6d",
       "path": "skills/observability-and-instrumentation",
-      "local_differences": [
-        "SKILL.md",
-        "references/observability-checklist.md"
-      ],
+      "local_differences": ["SKILL.md", "references/observability-checklist.md"],
       "license": "MIT",
       "licenses": ["licenses/addyosmani-MIT.txt", "licenses/engineering-suite-MIT.txt"],
       "snapshot": "2026-11-04",
@@ -15,12 +12,7 @@
         "url": "https://github.com/addyosmani/agent-skills/blob/6ca0cd7db39b41b1c37e26d335c507ee92382c6d/LICENSE",
         "git_blob_sha": "d67778ada6b9cda6227e9130da182c13e73c8b2e"
       },
-      "materials": [
-        "vendor/observability-and-instrumentation/ENGINEERING-SUITE-LICENSE.txt",
-        "vendor/observability-and-instrumentation/LICENSE",
-        "vendor/observability-and-instrumentation/SKILL.md",
-        "vendor/observability-and-instrumentation/references/observability-checklist.md"
-      ],
+      "materials": ["vendor/observability-and-instrumentation/ENGINEERING-SUITE-LICENSE.txt", "vendor/observability-and-instrumentation/LICENSE", "vendor/observability-and-instrumentation/SKILL.md", "vendor/observability-and-instrumentation/references/observability-checklist.md"],
       "intermediary_ref": "#/skills/code-review-and-quality/intermediary",
       "review_note": "Guide and checklist: tail sampling can keep all error traces only if none are lost earlier, including to head sampling."
     },
@@ -28,11 +20,7 @@
       "url": "https://github.com/addyosmani/agent-skills",
       "comparison_revision": "301b02b12bff98e4688e6984af6556802322bbde",
       "path": "skills/security-and-hardening",
-      "local_differences": [
-        "SKILL.md",
-        "references/hardening-patterns.md",
-        "references/security-checklist.md"
-      ],
+      "local_differences": ["SKILL.md", "references/hardening-patterns.md", "references/security-checklist.md"],
       "license": "MIT",
       "licenses": ["licenses/addyosmani-MIT.txt", "licenses/engineering-suite-MIT.txt"],
       "snapshot": "2026-11-04",
@@ -40,13 +28,7 @@
         "url": "https://github.com/addyosmani/agent-skills/blob/301b02b12bff98e4688e6984af6556802322bbde/LICENSE",
         "git_blob_sha": "d67778ada6b9cda6227e9130da182c13e73c8b2e"
       },
-      "materials": [
-        "vendor/security-and-hardening/ENGINEERING-SUITE-LICENSE.txt",
-        "vendor/security-and-hardening/LICENSE",
-        "vendor/security-and-hardening/SKILL.md",
-        "vendor/security-and-hardening/references/hardening-patterns.md",
-        "vendor/security-and-hardening/references/security-checklist.md"
-      ],
+      "materials": ["vendor/security-and-hardening/ENGINEERING-SUITE-LICENSE.txt", "vendor/security-and-hardening/LICENSE", "vendor/security-and-hardening/SKILL.md", "vendor/security-and-hardening/references/hardening-patterns.md", "vendor/security-and-hardening/references/security-checklist.md"],
       "intermediary_ref": "#/skills/code-review-and-quality/intermediary"
     },
     "code-review-and-quality": {
