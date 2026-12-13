@@ -117,8 +117,8 @@ class TestSnapshot(unittest.TestCase):
     def test_engineering_profiles_keep_both_original_notices(self):
         names = ("observability-and-instrumentation", "security-and-hardening")
         prefixes = tuple(f"vendor/{n}/" for n in names)
-        files = {p: h for p, h in self.manifest["files_sha256"].items()
-                 if p.startswith(prefixes) and p.endswith(".md")}
+        files = {path: sha256(data).hexdigest() for path, data in self.files.items()
+                 if path.startswith(prefixes) and path.endswith(".md")}
         digest = sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
         self.assertEqual(digest, "689b7b511ad40a546460325e59aad13f13ab664272a46473c35fc4e929debe4e")
         for name in names:
