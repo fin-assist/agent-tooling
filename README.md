@@ -13,7 +13,9 @@
    [review.yml](.github/workflows/review.yml) проверяет организацию `fin-assist`.
    Регистрировать ID потребителя в workflow не требуется.
    По [правилам доступа GitHub](https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations#access-to-reusable-workflows)
-   его вызов требует публичного agent-tooling. При переводе agent-tooling
+   публичный потребитель может вызвать общий workflow только из публичного
+   репозитория. Приватный потребитель может использовать и приватный источник
+   с разрешённым доступом. При переводе agent-tooling
    в приватный режим заранее перенесите вызовы публичных репозиториев и учтите
    перерыв в работе приватных потребителей. После смены видимости в agent-tooling
    откройте Settings → Actions → General → Access, разрешите использование workflow
