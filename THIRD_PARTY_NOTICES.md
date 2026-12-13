@@ -22,5 +22,6 @@ Engineering Suite 1.1.1 как источник поставки. Авторст
 
 С каждым из шести [профилей Go](skills/snapshot.json) и его справочниками
 сохраняйте [Apache 2.0](skills/licenses/go-Apache-2.0.txt)
-и [уведомления](skills/licenses/go-THIRD_PARTY_NOTICES.md). Ссылки в уведомлениях
-относятся к исходному проекту. Файлы перенесены без изменений.
+и [уведомления](skills/licenses/go-THIRD_PARTY_NOTICES.md).
+Упомянутый в них [реестр источников](https://github.com/ashwingopalsamy/golangskills.com/blob/acadc48f8ede49d9889a7e02da70fa1bfbd61b3d/research/corpus-lock.json)
+хранится в исходном проекте. Файлы перенесены без изменений.

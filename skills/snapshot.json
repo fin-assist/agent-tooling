@@ -141,10 +141,6 @@
     }
   },
   "files_sha256": {
-    "licenses/addyosmani-MIT.txt": "6f202f8bd568cd730dbb2b0d1f8e243bc74c2fa1f64dbce9b2c7ea08bd5c9fd7",
-    "licenses/engineering-suite-MIT.txt": "cf528a33542cc035fc8063e7e924505d4b8464f4361d9ef18f6728918594254f",
-    "licenses/go-Apache-2.0.txt": "cfcbcc1445506ef418c51e5c5a412deee7c088ce3d878a380c8a289393392b5e",
-    "licenses/go-THIRD_PARTY_NOTICES.md": "b623569fa1faab204b26f003fa3895945fd6da06018d12ae420dae5248106cda",
     "vendor/code-review-and-quality/ENGINEERING-SUITE-LICENSE.txt": "cf528a33542cc035fc8063e7e924505d4b8464f4361d9ef18f6728918594254f",
     "vendor/code-review-and-quality/LICENSE": "6f202f8bd568cd730dbb2b0d1f8e243bc74c2fa1f64dbce9b2c7ea08bd5c9fd7",
     "vendor/code-review-and-quality/SKILL.md": "89f97f166b08f72750f706a3355d7963cee12b335068efcb4e208f768c89f0f4",
@@ -169,6 +165,10 @@
     "vendor/go-testing-and-verification/references/deterministic-concurrency.md": "298275967fb9805d63719ad11a007b66a85a4540091e7cd7660dffb9b6c3dad8",
     "vendor/go-testing-and-verification/references/oracle-design.md": "bf86829f4423be4163fe71b206ca300d6382eb8274e90d3e8b302d51b78d5f0a",
     "vendor/review-go-engineering-change/SKILL.md": "e523cade289240559289bd3b4e2711fd9d98363bc6c328a18df7c32058fcca59",
-    "vendor/review-go-engineering-change/references/finding-standard.md": "e5154ab49b12dfedb85d7b81279099ed8b7b6bc6f203da1b9eec88a1b2503171"
+    "vendor/review-go-engineering-change/references/finding-standard.md": "e5154ab49b12dfedb85d7b81279099ed8b7b6bc6f203da1b9eec88a1b2503171",
+    "licenses/go-Apache-2.0.txt": "cfcbcc1445506ef418c51e5c5a412deee7c088ce3d878a380c8a289393392b5e",
+    "licenses/go-THIRD_PARTY_NOTICES.md": "b623569fa1faab204b26f003fa3895945fd6da06018d12ae420dae5248106cda",
+    "licenses/addyosmani-MIT.txt": "6f202f8bd568cd730dbb2b0d1f8e243bc74c2fa1f64dbce9b2c7ea08bd5c9fd7",
+    "licenses/engineering-suite-MIT.txt": "cf528a33542cc035fc8063e7e924505d4b8464f4361d9ef18f6728918594254f"
   }
 }
