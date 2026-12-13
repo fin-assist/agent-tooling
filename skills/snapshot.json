@@ -1,5 +1,85 @@
 {
   "skills": {
+    "observability-and-instrumentation": {
+      "url": "https://github.com/addyosmani/agent-skills",
+      "comparison_revision": "6ca0cd7db39b41b1c37e26d335c507ee92382c6d",
+      "path": "skills/observability-and-instrumentation",
+      "local_differences": [
+        "SKILL.md",
+        "references/observability-checklist.md"
+      ],
+      "license": "MIT",
+      "licenses": [
+        "licenses/addyosmani-MIT.txt",
+        "licenses/engineering-suite-MIT.txt"
+      ],
+      "snapshot": "2026-11-04",
+      "intermediary": {
+        "package": "engineering-suite@openai-curated-remote",
+        "version": "1.1.1",
+        "basis": "Preserved references identify this intermediary; attribution is retained without inferring authorship of every difference from Addy upstream. The package is no longer installed locally.",
+        "license": "MIT",
+        "licenses": [
+          "licenses/engineering-suite-MIT.txt"
+        ],
+        "notice_source": {
+          "url": "https://github.com/fin-assist/go-service-template/blob/77491fb876eb124fd9c085deb24a9ff9432e4514/docs/review-skills/licenses/MIT.txt",
+          "git_blob_sha": "79d4137f6a9773b62dbe6375f88099a3c5246fa9",
+          "sha256": "cf528a33542cc035fc8063e7e924505d4b8464f4361d9ef18f6728918594254f"
+        }
+      },
+      "notice_source": {
+        "url": "https://github.com/addyosmani/agent-skills/blob/6ca0cd7db39b41b1c37e26d335c507ee92382c6d/LICENSE",
+        "git_blob_sha": "d67778ada6b9cda6227e9130da182c13e73c8b2e"
+      },
+      "materials": [
+        "vendor/observability-and-instrumentation/ENGINEERING-SUITE-LICENSE.txt",
+        "vendor/observability-and-instrumentation/LICENSE",
+        "vendor/observability-and-instrumentation/SKILL.md",
+        "vendor/observability-and-instrumentation/references/observability-checklist.md"
+      ]
+    },
+    "security-and-hardening": {
+      "url": "https://github.com/addyosmani/agent-skills",
+      "comparison_revision": "301b02b12bff98e4688e6984af6556802322bbde",
+      "path": "skills/security-and-hardening",
+      "local_differences": [
+        "SKILL.md",
+        "references/hardening-patterns.md",
+        "references/security-checklist.md"
+      ],
+      "license": "MIT",
+      "licenses": [
+        "licenses/addyosmani-MIT.txt",
+        "licenses/engineering-suite-MIT.txt"
+      ],
+      "snapshot": "2026-11-04",
+      "intermediary": {
+        "package": "engineering-suite@openai-curated-remote",
+        "version": "1.1.1",
+        "basis": "Preserved references identify this intermediary; attribution is retained without inferring authorship of every difference from Addy upstream. The package is no longer installed locally.",
+        "license": "MIT",
+        "licenses": [
+          "licenses/engineering-suite-MIT.txt"
+        ],
+        "notice_source": {
+          "url": "https://github.com/fin-assist/go-service-template/blob/77491fb876eb124fd9c085deb24a9ff9432e4514/docs/review-skills/licenses/MIT.txt",
+          "git_blob_sha": "79d4137f6a9773b62dbe6375f88099a3c5246fa9",
+          "sha256": "cf528a33542cc035fc8063e7e924505d4b8464f4361d9ef18f6728918594254f"
+        }
+      },
+      "notice_source": {
+        "url": "https://github.com/addyosmani/agent-skills/blob/301b02b12bff98e4688e6984af6556802322bbde/LICENSE",
+        "git_blob_sha": "d67778ada6b9cda6227e9130da182c13e73c8b2e"
+      },
+      "materials": [
+        "vendor/security-and-hardening/ENGINEERING-SUITE-LICENSE.txt",
+        "vendor/security-and-hardening/LICENSE",
+        "vendor/security-and-hardening/SKILL.md",
+        "vendor/security-and-hardening/references/hardening-patterns.md",
+        "vendor/security-and-hardening/references/security-checklist.md"
+      ]
+    },
     "code-review-and-quality": {
       "url": "https://github.com/addyosmani/agent-skills",
       "comparison_revision": "301b02b12bff98e4688e6984af6556802322bbde",
@@ -43,6 +123,15 @@
     }
   },
   "files_sha256": {
+    "vendor/observability-and-instrumentation/ENGINEERING-SUITE-LICENSE.txt": "cf528a33542cc035fc8063e7e924505d4b8464f4361d9ef18f6728918594254f",
+    "vendor/observability-and-instrumentation/LICENSE": "6f202f8bd568cd730dbb2b0d1f8e243bc74c2fa1f64dbce9b2c7ea08bd5c9fd7",
+    "vendor/observability-and-instrumentation/SKILL.md": "8e71d0b45376deac9850aed899aa52ebb4f537f0d29408b3fdfaeadad044168c",
+    "vendor/observability-and-instrumentation/references/observability-checklist.md": "8988fb62709d317d20606d9a15f0530f075dc21b1db8a9fe138c6dc200ae0048",
+    "vendor/security-and-hardening/ENGINEERING-SUITE-LICENSE.txt": "cf528a33542cc035fc8063e7e924505d4b8464f4361d9ef18f6728918594254f",
+    "vendor/security-and-hardening/LICENSE": "6f202f8bd568cd730dbb2b0d1f8e243bc74c2fa1f64dbce9b2c7ea08bd5c9fd7",
+    "vendor/security-and-hardening/SKILL.md": "600c954bb214edc80eca849e14bfe3c6cfd8d909c5782d85f2a10307fe136736",
+    "vendor/security-and-hardening/references/hardening-patterns.md": "d4e6dfdcd2d3bc91e0ad7424362d9fb4260a2a1cb745dac76a88fb10715139f4",
+    "vendor/security-and-hardening/references/security-checklist.md": "9fe6bfa63bc598b59c5c8fdb2b2ea2dba92ab633a9ca4afd010eb78519d07474",
     "vendor/code-review-and-quality/ENGINEERING-SUITE-LICENSE.txt": "cf528a33542cc035fc8063e7e924505d4b8464f4361d9ef18f6728918594254f",
     "vendor/code-review-and-quality/LICENSE": "6f202f8bd568cd730dbb2b0d1f8e243bc74c2fa1f64dbce9b2c7ea08bd5c9fd7",
     "vendor/code-review-and-quality/SKILL.md": "89f97f166b08f72750f706a3355d7963cee12b335068efcb4e208f768c89f0f4",

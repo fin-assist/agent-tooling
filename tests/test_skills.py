@@ -93,3 +93,20 @@ class TestSnapshot(unittest.TestCase):
         self.assertEqual(source["url"], f'{skill["url"]}/blob/{skill["comparison_revision"]}/LICENSE')
         data = self.files["licenses/addyosmani-MIT.txt"]
         self.assert_notice_blob(data, source)
+
+    def test_engineering_profiles_keep_both_original_notices(self):
+        for name in ("observability-and-instrumentation", "security-and-hardening"):
+            with self.subTest(skill=name):
+                skill = self.manifest["skills"][name]
+                self.assertEqual(skill["license"], "MIT")
+                self.assertEqual(skill["intermediary"], self.manifest["skills"]["code-review-and-quality"]["intermediary"])
+                notices = {
+                    "licenses/addyosmani-MIT.txt": "LICENSE",
+                    "licenses/engineering-suite-MIT.txt": "ENGINEERING-SUITE-LICENSE.txt",
+                }
+                self.assertCountEqual(skill["licenses"], notices)
+                for notice, file in notices.items():
+                    self.assertEqual(self.files[f"vendor/{name}/{file}"], self.files[notice])
+                source = skill["notice_source"]
+                self.assertEqual(source["url"], f'{skill["url"]}/blob/{skill["comparison_revision"]}/LICENSE')
+                self.assert_notice_blob(self.files["licenses/addyosmani-MIT.txt"], source)
