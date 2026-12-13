@@ -17,8 +17,11 @@ class TestSnapshot(unittest.TestCase):
         self.assertTrue(not manifest.is_symlink() and manifest.is_file())
         self.manifest = json.loads(manifest.read_text(encoding="utf-8"))
         go = self.manifest["go"]
-        digest = sha256(json.dumps(go["go_review_notes"]).encode()).hexdigest()
-        self.assertEqual(digest, "db1b5a7766fdacad8207072b3405c720d8a2b2653a59c02e2bdb7195a5b3b2db")
+        # Pin the original guides and references independently of the manifest.
+        files = {p: h for p, h in self.manifest["files_sha256"].items()
+                 if p.startswith(("vendor/go-", "vendor/review-go-")) and p.endswith(".md")}
+        digest = sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
+        self.assertEqual(digest, "8689b0542320d4826cba5b6e8cdab0d9b88c527c7c35a6bac23b47047a158f57")
         self.assertEqual(sum(s.get("source") == "go" for s in self.manifest["skills"].values()), 6)
         for name, skill in self.manifest["skills"].items():
             if name.startswith(("go-", "review-go-")):

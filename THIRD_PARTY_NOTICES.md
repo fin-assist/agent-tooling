@@ -20,8 +20,6 @@ Engineering Suite 1.1.1 как источник поставки. Авторст
 
 ## Go
 
-С каждым профилем `source: go` передавайте запись [go](skills/snapshot.json)
-с обязательными уточнениями, [лицензию](skills/licenses/go-Apache-2.0.txt)
-и [уведомления](skills/licenses/go-THIRD_PARTY_NOTICES.md).
-[Реестр](https://github.com/ashwingopalsamy/golangskills.com/blob/acadc48f8ede49d9889a7e02da70fa1bfbd61b3d/research/corpus-lock.json)
-в исходном проекте.
+С каждым профилем `source: go` передавайте запись [go](skills/snapshot.json),
+[Apache 2.0](skills/licenses/go-Apache-2.0.txt) и [уведомления](skills/licenses/go-THIRD_PARTY_NOTICES.md).
+Относительная ссылка в неизменённом уведомлении ведёт к [реестру исходного проекта](https://github.com/ashwingopalsamy/golangskills.com/blob/acadc48f8ede49d9889a7e02da70fa1bfbd61b3d/research/corpus-lock.json).
