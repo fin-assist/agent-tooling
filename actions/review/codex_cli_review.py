@@ -250,10 +250,10 @@ def required_text(path):
         source = ROOT.resolve() / path
         if source.resolve() != source or not source.is_file():
             raise ValueError(f"Missing or indirect shared source: {path}")
-        text = source.read_text(encoding="utf-8").strip()
+        text = source.read_text(encoding="utf-8").rstrip("\n")
     except (OSError, UnicodeError) as error:
         raise ValueError(f"Cannot read {path} in the shared action.") from error
-    if not text:
+    if not text.strip():
         raise ValueError(f"Empty shared source: {path}")
     return text
 
@@ -346,6 +346,35 @@ def repository_rules():
     return assemble_rules(page, shared)
 
 
+def visible_parts(text):
+    """Exclude hidden instructions from comparison without rewriting the PR base."""
+    hidden = False
+    for example, part in markdown_parts(text):
+        if not hidden and (example or "<!--" not in part):
+            yield example, part
+            continue
+        if hidden:
+            _, end, part = part.partition("-->")
+            if not end:
+                continue
+            hidden = False
+        # Keep inline code literals such as the documented generated-block markers.
+        visible = []
+        for token in re.split(r"(`+[^`\n]*`+)", part):
+            if token.startswith("`") and not hidden:
+                visible.append(token)
+                continue
+            while token:
+                if hidden:
+                    _, end, token = token.partition("-->")
+                    hidden = not end
+                else:
+                    before, start, token = token.partition("<!--")
+                    visible.append(before)
+                    hidden = bool(start)
+        yield False, "".join(visible)
+
+
 def instruction_sections(text):
     """Keep the heading hierarchy and separate ordinary paragraphs from examples."""
     headings, blocks, paragraph = {}, [], []
@@ -355,7 +384,7 @@ def instruction_sections(text):
             blocks.append((False, "".join(paragraph).rstrip("\n")))
             paragraph.clear()
 
-    for example, part in markdown_parts(text):
+    for example, part in visible_parts(text):
         if example:
             finish_paragraph()
             blocks.append((True, part.rstrip("\n")))
@@ -378,33 +407,35 @@ def instruction_sections(text):
 
 
 def contextual_blocks(blocks):
-    """Collect each item's complete text before comparing it or its children."""
+    """Index complete list items without moving continuations ahead of their children."""
     lead = ()
     items = []
-    grouped = []
-    for example, text in blocks:
+    owners = []
+    # Record source positions, including any later paragraphs belonging to an item.
+    parts = [[i] for i in range(len(blocks))]
+    for i, (example, text) in enumerate(blocks):
         first_line = text.partition("\n")[0].expandtabs(4)
         indent = len(first_line) - len(first_line.lstrip(" "))
         while items and indent < items[-1][0]:
             items.pop()
         item = None if example else LIST_ITEM.match(first_line)
-        if items and not item and not example:
-            items[-1][1].append(text)
-            continue
-
-        parts = [text]
-        parents = ()
         if item or items:
-            parents = lead + tuple(parent for _, parent in items)
+            # The offset distinguishes a check before a qualifier from one after it.
+            owners.append(lead + tuple((parent, len(parts[parent])) for _, parent in items))
+            if item:
+                items.append((item.end(), i))
+            elif not example:
+                parts[items[-1][1]].append(i)
         else:
-            lead = () if example else (parts,)
-        grouped.append((example, parents, parts))
-        if item:
-            # The marker width determines where this item's children can start.
-            items.append((item.end(), parts))
+            owners.append(())
+            lead = () if example else ((i, 1),)
 
-    for example, parents, parts in grouped:
-        yield example, tuple("\n\n".join(parent) for parent in parents), "\n\n".join(parts)
+    complete = [tuple(blocks[j] for j in group) for group in parts]
+    for i, parents in enumerate(owners):
+        scope = tuple((complete[parent], offset) for parent, offset in parents)
+        required = {j for parent, _ in parents for j in parts[parent]}
+        required.update(parts[i])
+        yield (scope, complete[i]), required
 
 
 def validated_sections(central):
@@ -416,9 +447,8 @@ def validated_sections(central):
         if path and path[-1] == "## Code Review Rules":
             review_sections += 1
         if "## Code Review Rules" in path:
-            instructions.extend(text for example, text in blocks if not example)
-    visible = re.sub(r"<!--.*?(?:-->|\Z)", "", "\n".join(instructions), flags=re.DOTALL)
-    if review_sections != 1 or not visible.strip():
+            instructions.extend(LIST_ITEM.sub("", text, count=1) for example, text in blocks if not example)
+    if review_sections != 1 or not any(text.strip() for text in instructions):
         raise ValueError("Missing, empty or duplicate central Code Review Rules.")
     return sections
 
@@ -427,22 +457,16 @@ def additional_rules(central, base):
     """Retain the complete base and add only missing blocks under the same headings."""
     existing = {}
     for path, blocks in instruction_sections(base):
-        existing.setdefault(path, set()).update(contextual_blocks(blocks))
+        existing.setdefault(path, set()).update(key for key, _ in contextual_blocks(blocks))
     additions = []
     for path, blocks in validated_sections(central):
         original = existing.get(path, set())
-        missing = []
-        emitted = ()
-        for example, parents, text in contextual_blocks(blocks):
-            if (example, parents, text) in original:
-                continue
-            for index, parent in enumerate(parents):
-                if emitted[:index + 1] != parents[:index + 1]:
-                    missing.append(parent)
-            missing.append(text)
-            emitted = (*parents, text)
+        missing = set()
+        for key, positions in contextual_blocks(blocks):
+            if key not in original:
+                missing.update(positions)
         if missing:
-            additions.append("\n\n".join([*path, *missing]))
+            additions.append("\n\n".join([*path, *(blocks[i][1] for i in sorted(missing))]))
     return "\n\n".join(additions)
 
 

@@ -487,6 +487,39 @@ class TestSharedMaterials(unittest.TestCase):
             self.assertEqual(additional_rules(base, central), base)
             self.assertEqual(additional_rules(base, base), "")
 
+    def test_hidden_base_paragraph_cannot_displace_active_rule(self):
+        from codex_cli_review import additional_rules
+        title = "## Code Review Rules\n\n"
+        base = title + "<!-- Draft\n\nVerify signatures.\n\n-->\nVerify permissions."
+        self.assertEqual(additional_rules(title + "Verify signatures.", base), title + "Verify signatures.")
+        self.assertIn(base, source_prompt(self.pull, [], "", base))
+
+    def test_keep_order_of_child_and_parent_continuation(self):
+        from codex_cli_review import additional_rules
+        title = "## Code Review Rules\n\n- Check the release."
+        note = "\n\n  Only on protected branches."
+        for child in ("\n\n  ```sh\n  echo example\n  ```", "\n\n  - Check signatures."):
+            with self.subTest(child=child):
+                after = title + child + note
+                before = title + note + child
+                self.assertEqual(additional_rules(after, ""), after)
+                self.assertEqual(additional_rules(after, before), after)
+                self.assertEqual(additional_rules(before, after), before)
+                self.assertEqual(additional_rules(after, after), "")
+
+    def test_identity_comment_must_start_at_first_byte(self):
+        from codex_cli_review import RULE_SOURCE, repository_rules
+        with tempfile.TemporaryDirectory() as directory, patch("codex_cli_review.ROOT", Path(directory)):
+            path = Path(directory) / "rules/repositories/go-ci.md"
+            path.parent.mkdir(parents=True)
+            (path.parents[1] / "shared.md").write_bytes((ROOT / "rules/shared.md").read_bytes())
+            for prefix in (" ", "\n"):
+                page = prefix + (ROOT / "rules/repositories/go-ci.md").read_text()
+                path.write_text(page)
+                self.assertIsNone(RULE_SOURCE.match(page))
+                with self.assertRaisesRegex(ValueError, "repository ID"):
+                    repository_rules()
+
     def test_self_review_uses_own_instructions_and_preserves_base(self):
         with patch.dict(os.environ, {
             "GITHUB_REPOSITORY": "fin-assist/agent-tooling", "GITHUB_REPOSITORY_ID": "1493981490",

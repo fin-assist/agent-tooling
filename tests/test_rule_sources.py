@@ -100,7 +100,8 @@ class TestRuleSources(unittest.TestCase):
             active_headings(assemble_rules(page, {}))
 
     def test_inventory_rejects_comment_only_review_sections(self):
-        for body in ("<!-- Pending -->", "<!-- Draft\n\nCheck access.\n-->", "<!-- A --> <!-- B -->"):
+        for body in ("- <!-- Pending -->", "1. <!-- Pending -->", "  * <!-- Draft -->",
+                     "<!-- Pending -->", "<!-- Draft\n\nCheck access.\n-->", "<!-- A --> <!-- B -->"):
             with self.subTest(body=body):
                 page = "## Code Review Rules\n\n" + body + "\n" + LOCAL_SECTION
                 with self.assertRaisesRegex(ValueError, "Code Review Rules"):
