@@ -43,13 +43,6 @@ and link the FIN issue. Use the following review scope for both requests.
 Skip style nits and personal naming preferences. Comment on wording in docs
 and code comments only when it misrepresents behavior or makes it ambiguous.
 
-OpenAI Review selects trusted skills installed on the Mac and applies all mandatory base checks.
-For reviewers using repository skills, including GitHub Codex, read the [review skills catalog](https://github.com/fin-assist/agent-tooling/blob/main/skills/repositories.md) before substantive
-review. Select only the profiles that apply to the diff. Read their SKILL.md and
-applicable references from the same agent-tooling revision. Compare changes to these instructions
-or the skill catalog with the rules of the base revision. A missing profile
-does not waive mandatory checks.
-
 - **Security**. Trace cloud and Kubernetes identity, secrets, filesystem paths,
   process lifetime, and allowed Terraform effects. Review CI token scope,
   event origins, actor checks, and how privileged jobs handle PR input.

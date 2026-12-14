@@ -182,15 +182,10 @@ success before merging own-ref config; actual protections, credentials and activ
 [Local tests and reviewers](../shared.md#local-tests-and-reviewers)
 
 [Go library review requests](../shared.md#go-library-review-requests)
-[Review follow-up](../shared.md#review-follow-up)
 
 ## Code Review Rules
 
 [Shared review rules](../shared.md#shared-review-rules)
-
-[Review skill selection](../shared.md#review-skill-selection)
-
-[Mandatory review safeguards](../shared.md#mandatory-review-safeguards)
 
 [Go constants in review](../shared.md#go-constants-in-review)
 

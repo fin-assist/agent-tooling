@@ -323,6 +323,11 @@ class TestSharedMaterials(unittest.TestCase):
         sections = rule_sections((ROOT / "rules/shared.md").read_text())
         cls.policy = sections["shared-review-rules"].strip()
 
+    def assert_common_policy(self, prompt):
+        self.assertEqual(prompt.count(self.policy), 1)
+        for title in ("Review skill selection", "Mandatory review safeguards", "Review follow-up"):
+            self.assertEqual(prompt.count(f"### {title}\n"), 1, title)
+
     def setUp(self):
         self.enterContext(patch.dict(os.environ, {
             "SHARED_SHA": SHARED, "GITHUB_REPOSITORY": "fin-assist/go-ci",
@@ -372,8 +377,8 @@ class TestSharedMaterials(unittest.TestCase):
                 "GITHUB_REPOSITORY": f"fin-assist/{name}", "GITHUB_REPOSITORY_ID": "999999",
             }):
                 prompt = source_prompt(self.pull, [], "", base)
-                self.assertEqual(prompt.count(self.policy), 1)
-                self.assertNotIn("### Skill selection before review", prompt)
+                self.assert_common_policy(prompt)
+                self.assertNotIn("### PostgreSQL query efficiency", prompt)
                 self.assertEqual(prompt.count(base), 1)
                 self.assertNotIn("Additional central repository rules", prompt)
         with patch.dict(os.environ, {"GITHUB_REPOSITORY": "other/new-project"}):
@@ -466,7 +471,8 @@ class TestSharedMaterials(unittest.TestCase):
                 repository_rules()
             shared = (ROOT / "rules/shared.md").read_text()
             (root / "rules/shared.md").write_text(shared + "\n# Other\n\n")
-            self.assertIn("Skill selection before review", repository_rules())
+            local = rule_sections(shared)["local-tests-and-reviewers"].strip()
+            self.assertIn(local, repository_rules())
 
     def test_fence_length_and_updates_after_examples(self):
         from codex_cli_review import additional_rules
@@ -629,7 +635,7 @@ class TestSharedMaterials(unittest.TestCase):
                 prompt = source_prompt(self.pull, [], "", rules)
                 self.assertIn("## Code Review Rules", rules)
                 self.assertEqual(prompt.count("only the tests that the changes could affect"), 1)
-                self.assertEqual(prompt.count(self.policy), 1)
+                self.assert_common_policy(prompt)
                 self.assertEqual(prompt.count("### Minimum sufficient complexity (FIN-421)"), 1)
                 self.assertEqual(prompt.count("### Handling review feedback"), 1)
                 self.assertEqual(prompt.count("### Highest priority for LLM responses"), int(repo == "assistant"))
@@ -648,13 +654,13 @@ class TestSharedMaterials(unittest.TestCase):
 
     def test_updates_and_rollback_preserve_base_and_isolate_repositories(self):
 
-        callers = {"go-ci": "1436974551", "plainfin-cli": "1466483276"}
+        callers = {"user": "1424430396", "plainfin-cli": "1466483276"}
         bases = {
-            "go-ci": "# FinAssist shared Go CI\n\n## Code Review Rules\nBase CI checks.\n",
+            "user": "# User service\n\n## Code Review Rules\nBase user checks.\n",
             "plainfin-cli": "# Instructions for code agents\n\n## Code Review Rules\nBase CLI checks.\n",
         }
         markers = {
-            "go-ci": "FIN-516 Go consumers track protected go-ci main.",
+            "user": "finassist.user.v1",
             "plainfin-cli": "Keep state locking enabled.",
         }
 
@@ -674,13 +680,16 @@ class TestSharedMaterials(unittest.TestCase):
         original = prompts()
         with tempfile.TemporaryDirectory() as directory, patch("codex_cli_review.ROOT", Path(directory)):
             for name in ("prompts/review.md", "rules/shared.md",
-                         "rules/repositories/go-ci.md", "rules/repositories/plainfin-cli.md"):
+                         "rules/repositories/user.md", "rules/repositories/plainfin-cli.md"):
                 path = Path(directory) / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes((ROOT / name).read_bytes())
             for name, anchor, affected in (
                 ("rules/shared.md", "## Code Review Rules", set(callers)),
-                ("rules/shared.md", "# Review skill selection", {"go-ci"}),
+                ("rules/shared.md", "### Review skill selection", set(callers)),
+                ("rules/shared.md", "### Mandatory review safeguards", set(callers)),
+                ("rules/shared.md", "### Review follow-up", set(callers)),
+                ("rules/shared.md", "# PostgreSQL review", {"user"}),
                 ("rules/repositories/plainfin-cli.md", "## Code Review Rules", {"plainfin-cli"}),
                 ("prompts/review.md", "Shared rules", set(callers)),
             ):

@@ -299,7 +299,6 @@ all three thresholds. `make cover-combined` asks the tool to merge the existing 
   - `@codex` — the Codex GitHub integration under the owner's ChatGPT subscription. Its model is chosen by OpenAI
     and cannot be pinned from here; a pinned model would need the OpenAI API with per-token billing, which was
     declined (FIN-103).
-[Review follow-up](../shared.md#review-follow-up)
 
 ## Code Review Rules
 
@@ -319,11 +318,7 @@ behavior without proposing extra controls.
 
 [Shared review rules](../shared.md#shared-review-rules)
 
-[Review skill selection](../shared.md#review-skill-selection)
-
 [PostgreSQL review](../shared.md#postgresql-review)
-
-[Mandatory review safeguards](../shared.md#mandatory-review-safeguards)
 
 [Go constants in review](../shared.md#go-constants-in-review)
 

@@ -253,17 +253,12 @@ honest baseline and the absent business API; configuring gates does not satisfy 
 [Local tests and reviewers](../shared.md#local-tests-and-reviewers)
 
 [Go service review requests](../shared.md#go-service-review-requests)
-[Review follow-up](../shared.md#review-follow-up)
 
 ## Code Review Rules
 
 [Shared review rules](../shared.md#shared-review-rules)
 
-[Review skill selection](../shared.md#review-skill-selection)
-
 [PostgreSQL review](../shared.md#postgresql-review)
-
-[Mandatory review safeguards](../shared.md#mandatory-review-safeguards)
 
 [Go constants in review](../shared.md#go-constants-in-review)
 

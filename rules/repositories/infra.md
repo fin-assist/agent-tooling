@@ -56,10 +56,6 @@ and code comments only when it misrepresents behavior or makes it ambiguous.
 
 Go constant placement is not applicable to this repository's current non-Go code.
 
-[Review skill selection](../shared.md#review-skill-selection)
-
-[Mandatory review safeguards](../shared.md#mandatory-review-safeguards)
-
 ### Existing mandatory review passes
 
 Report verified problems inline in Russian. Security: provenance of binaries, no secrets in repo/logs,
