@@ -3,6 +3,10 @@
 
 This repository is the Plainfin Go BFF template for incoming REST/SSE and outgoing gRPC. Apply the base branch's rules to changes that edit these instructions, review skills or agent workflows. Read the proposed revisions as part of the diff.
 
+## Workflow
+
+[Local tests and reviewers](../shared.md#local-tests-and-reviewers)
+
 ## Code Review Rules
 
 Skip style nits and personal naming preferences. Comment on wording in docs
@@ -16,10 +20,10 @@ Trace trust boundaries in the changed code. For BFFs check user and service iden
 
 ### Tests and compatibility
 
-Verify public behavior with positive and failure scenarios. Separate Go unit, integration and API suites. Each suite independently covers at least 80% of production statements. Check incoming REST and SSE independently, including EOF, deadline, cancellation, committed status and graceful drain. Verify contract error codes, output metadata, listener lifecycle and backward compatibility. Run make test, make cover, make lint and make build. The required go and lint jobs include the shared service checks, workflow validation and checks of local review links, provenance and skill integrity. See [the service guide](README.md) for route registration, observability and local operation.
+Verify public behavior with positive and failure scenarios. Separate Go unit, integration and API suites. Each suite independently covers at least 80% of production statements. Check incoming REST and SSE independently, including EOF, deadline, cancellation, committed status and graceful drain. Verify contract error codes, output metadata, listener lifecycle and backward compatibility. Run make lint and make build. CI runs all suites and coverage checks. The required go and lint jobs include the shared service checks, workflow validation and checks of local review links, provenance and skill integrity. See [the service guide](README.md) for route registration, observability and local operation.
 
 ### Review requests
 
-After pushing all planned changes, request review in a single Russian PR comment beginning with `@codex @claude`. Include the latest SHA, relevant risks, and the Security, Tests and Compatibility passes. On a finding, fix it or explain the decision in its thread, then resolve it and request review again after the push. Before reporting readiness, both review results and required checks must refer to the current head. Merge, tags and releases remain under the owner's control.
+In each review request include the latest SHA, relevant risks, and the Security, Tests and Compatibility passes. On a finding, fix it or explain the decision in its thread, then resolve it and request review again after the push. Before reporting readiness, both review results and required checks must refer to the current head. Merge, tags and releases remain under the owner's control.
 
 <!-- local-only -->

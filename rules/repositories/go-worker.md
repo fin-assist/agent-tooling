@@ -141,6 +141,9 @@ The module has no PostgreSQL helper or SQL. Existing Python CI/release/coverage 
 [Go library checks](../shared.md#go-library-checks)
 
 [Go library workflow](../shared.md#go-library-workflow)
+
+[Local tests and reviewers](../shared.md#local-tests-and-reviewers)
+
 [Go library review requests](../shared.md#go-library-review-requests)
 [Review follow-up](../shared.md#review-follow-up)
 
@@ -154,7 +157,7 @@ The module has no PostgreSQL helper or SQL. Existing Python CI/release/coverage 
 
 ### Existing mandatory review passes
 
-Read by `@claude` (through `CLAUDE.md`) and by the Codex integration, which looks for the `Code Review Rules` heading. Three areas get a
+Both reviewers apply `Code Review Rules`. Three areas get a
 dedicated pass on every PR: Security, Tests and Compatibility. A flaw here is copied into every service that
 updates the library.
 

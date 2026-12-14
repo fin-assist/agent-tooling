@@ -179,6 +179,9 @@ success before merging own-ref config; actual protections, credentials and activ
   the module.
 - Releases follow `docs/releasing.md`: an agent may open the release PR on the owner's command; the owner merges it
   and pushes the tag. An agent never pushes, moves or deletes a tag.
+
+[Local tests and reviewers](../shared.md#local-tests-and-reviewers)
+
 [Go library review requests](../shared.md#go-library-review-requests)
 [Review follow-up](../shared.md#review-follow-up)
 
@@ -192,7 +195,7 @@ success before merging own-ref config; actual protections, credentials and activ
 
 ### Existing mandatory review passes
 
-Read by `@claude` (through `CLAUDE.md`) and by the Codex integration, which looks for the `Code Review Rules` heading. Three areas get a
+Both reviewers apply `Code Review Rules`. Three areas get a
 dedicated pass on every PR: Security, Tests and Compatibility. A flaw here is copied into every service that
 updates the library.
 

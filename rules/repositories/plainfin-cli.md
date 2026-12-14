@@ -12,20 +12,21 @@ Check the saved plan and apply that same plan. Keep state locking enabled.
 
 ## Workflow
 
+[Local tests and reviewers](../shared.md#local-tests-and-reviewers)
+
 Read [README](README.md) before editing. The CLI reuses the Terraform roots and
 canary mechanism from [fin-assist/infra](https://github.com/fin-assist/infra).
 Production and stage deploy and rollback workflows live in each service
 repository. CI for this repository builds and tests with synthetic inputs.
-Never commit keys, production state, plans, or kubeconfig. Run tests with a
+Never commit keys, production state, plans, or kubeconfig. Run affected tests with a
 timeout and do not deploy, merge, or change repository protections without
 explicit authorization from the owner.
 
 Use topic branches from `main`. Write the PR title and description in Russian
-and link the FIN issue. Once changes are pushed, send a single review request
-on the current head. Request Claude only after its workflow exists on `main`.
+and link the FIN issue. Use the following review scope for both requests.
 
 ```text
-@codex @claude проведите ревью по Code Review Rules в AGENTS.md. Выберите профили
+Проведите ревью по Code Review Rules в AGENTS.md. Для GitHub Codex выберите профили
 из docs/review-skills/README.md и прочитайте выбранные SKILL.md из текущего SHA.
 Проверьте Security, Tests и совместимость. Замечания оставьте на русском inline
 на изменённых строках. В сводке перечислите применённые навыки.
@@ -33,12 +34,6 @@ on the current head. Request Claude only after its workflow exists on `main`.
 и комментариях оставляйте, только если они неверно или неоднозначно описывают
 поведение системы.
 ```
-
-The Codex GitHub integration handles Codex reviews. Claude uses the
-[default-branch workflow](.github/workflows/claude.yml) and the Claude GitHub App
-with `CLAUDE_CODE_OAUTH_TOKEN`. Use a Codex-only request for the bootstrap PR
-if Claude's workflow is absent from `main`. Avoid reviewer mentions in replies
-and PR descriptions because they can start more reviews.
 
 <!-- local-only -->
 

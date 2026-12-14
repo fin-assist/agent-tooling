@@ -241,8 +241,7 @@ Also:
 CI (table in `README.md`): `go mod tidy` clean, `go vet`, three independent `go test -race -count=1` suites with
 PostgreSQL 18 and statements thresholds, Python script tests, golangci-lint, image build and migration checks.
 The source CI delegates same-repository PR execution and main pushes to the private infra broker.
-The existing `go` job is the required aggregate: all collection and threshold steps must succeed. Run `make test`,
-`make cover` and `make lint` before pushing. Tests use a process timeout; the collection commands use `-timeout=8m`.
+The existing `go` job is the required aggregate: all collection and threshold steps must succeed. Run `make lint` before pushing. Tests use a process timeout; the collection commands use `-timeout=8m`.
 
 `make test` and CI also run the Python script tests and check CHANGELOG format. Service releases follow
 `docs/releasing.md`: prepare a dated version section in a reviewed PR, wait for post-merge CI, then the owner
@@ -279,31 +278,27 @@ all three thresholds. `make cover-combined` asks the tool to merge the existing 
 `fin-assist/infra` run, including on a threshold failure. Follow **Private CI** in the relay summary.
 
 [Go service workflow](../shared.md#go-service-workflow)
-- After the PR is open and all planned changes are pushed, request a review with one PR comment in Russian addressed
-  to both reviewers; it starts with `@codex @claude`:
+
+[Local tests and reviewers](../shared.md#local-tests-and-reviewers)
+
+- Append the following review scope to each command. The catalog instructions apply to GitHub Codex only.
 
   ```
-  @codex @claude проведите ревью этого PR по Code Review Rules в AGENTS.md, включая разделы Security и Tests.
+  Проведите ревью этого PR по Code Review Rules в AGENTS.md, включая разделы Security и Tests.
   Замечания — на русском, inline на изменённых строках. Не придирайтесь к формулировкам документации и комментариев:
   замечание по тексту только если он искажает поведение кода. Особое внимание: <что именно и почему>.
   Проверьте, что каждую новую или ужесточённую проверку ответа LLM прямо требует задача.
   Если задача или её вложения задают точный текст промпта, проверьте его дословное сохранение с учётом
   явно разрешённых правок.
-  Перед содержательной проверкой выберите минимальный набор навыков из docs/review-skills/README.md,
+  Для GitHub Codex перед содержательной проверкой выберите минимальный набор навыков из docs/review-skills/README.md,
   прочитайте выбранные файлы SKILL.md из текущего коммита PR и примените подходящие к изменению проверки. В сводке укажите названия
   применённых навыков, если применяли их; отсутствие навыка не отменяет обязательных проходов.
   ```
 
-  - `@claude` — `.github/workflows/claude.yml` (runs from the default branch), Claude Opus 5.5
-    (`claude-opus-5-5`, `--effort high`; FIN-212). Needs the Claude GitHub App and the `CLAUDE_CODE_OAUTH_TOKEN` secret.
   - `@codex` — the Codex GitHub integration under the owner's ChatGPT subscription. Its model is chosen by OpenAI
     and cannot be pinned from here; a pinned model would need the OpenAI API with per-token billing, which was
     declined (FIN-103).
 <!-- local-only -->
-  - Request Claude review only once `.github/workflows/claude.yml` is on `main`: its comment-triggered workflow
-    runs from the default branch. Request Codex independently when its GitHub integration is available.
-  - Replies in threads and other comments never mention `@codex` or `@claude`: any mention with text starts them
-    again.
 [Review follow-up](../shared.md#review-follow-up)
 
 ## Code Review Rules
@@ -318,7 +313,7 @@ all three thresholds. `make cover-combined` asks the tool to merge the existing 
 
 ### Existing mandatory review passes
 
-Read by `@claude` (through `CLAUDE.md`) and by the Codex integration, which looks for the `Code Review Rules` heading. Two areas get a
+Both reviewers apply `Code Review Rules`. Two areas get a
 dedicated pass on every PR: Security and Tests.
 
 ### General

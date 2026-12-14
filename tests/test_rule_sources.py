@@ -43,7 +43,8 @@ class TestRuleSources(unittest.TestCase):
                 result = active_headings(assemble_rules(text[source.end():], self.shared))
                 self.assertEqual(result.count("## Code Review Rules"), 1)
                 links = rule_links(text)
-                if links:
+                self.assertIn("local-tests-and-reviewers", links)
+                if set(links) - {"local-tests-and-reviewers"}:
                     standard_profiles += 1
                     self.assertIn("review-skill-selection", links)
                     self.assertIn("mandatory-review-safeguards", links)
@@ -53,6 +54,19 @@ class TestRuleSources(unittest.TestCase):
         # in a profile must not silently turn it into a standalone document.
         self.assertGreaterEqual(standard_profiles, 19)
         self.assertEqual(len(ids), len(set(ids)))
+
+    def test_review_commands_and_local_scope(self):
+        for path, text in (
+            ("AGENTS.md", (ROOT / "AGENTS.md").read_text(encoding="utf-8")),
+            ("shared.md", self.shared["local-tests-and-reviewers"]),
+        ):
+            with self.subTest(path=path):
+                self.assertIn("`@codex review`", text)
+                self.assertIn("`@openai-review`", text)
+                self.assertNotIn("@claude", text)
+                policy = " ".join(text.split())
+                self.assertIn("only the tests that the changes could affect", policy)
+                self.assertIn("CI checks and coverage thresholds unchanged", policy)
 
     def test_shared_sections(self):
         usage = {key: set() for key in self.shared}

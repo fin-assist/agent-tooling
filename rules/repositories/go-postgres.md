@@ -150,8 +150,7 @@ See `docs/releasing.md` and `scripts/test_api_check.py`; keep required api and r
 
 CI (table in `README.md`): `go mod tidy` clean, `go vet`, `go test -race` with PostgreSQL 18 in Docker and coverage
 of three independent suites, script tests and the `CHANGELOG.md` format, golangci-lint, `gorelease` against the latest tag, and
-on PRs the migration checks (existing files unchanged, squawk on new ones). Run `make test` (or `make cover`),
-`make lint` and `make api` before pushing.
+on PRs the migration checks (existing files unchanged, squawk on new ones). Run `make lint` and `make api` before pushing.
 
 Workflows: every `actions/checkout` except `release.yml` and `claude.yml` sets `persist-credentials: false`, and a
 `run:` script reads branch names and event fields from `env:`, never from `${{ … }}` in its text (FIN-301,
@@ -181,8 +180,7 @@ percentages. Each make check-... invokes the pinned external analyzer. CI=true m
 PostgreSQL dependency an error; ordinary packages with no tests may have package skip events.
 The existing required job go checks all six collector/threshold outcomes and fails closed.
 Artifacts contain profiles, execution JSONL, native breakdowns/reports and a run summary; fork
-PRs use read-only permissions and never write coverage comments. Run make test, make lint and
-make api with process timeouts; no UI tests or version tags are part of this change.
+PRs use read-only permissions and never write coverage comments. Run make lint and make api with process timeouts; no UI tests or version tags are part of this change.
 
 A scaffold with no executable public implementation or a deficit is an unmet criterion, not a
 passing empty library. Current measurements and remaining gaps belong in the PR and docs/testing.md.
@@ -191,6 +189,9 @@ A similarly named package or a nested package is not excluded. No executable pro
 means the existing profile guard fails; an empty scaffold never passes as 100%.
 
 [Go library workflow](../shared.md#go-library-workflow)
+
+[Local tests and reviewers](../shared.md#local-tests-and-reviewers)
+
 [Go library review requests](../shared.md#go-library-review-requests)
 [Review follow-up](../shared.md#review-follow-up)
 
@@ -204,7 +205,7 @@ means the existing profile guard fails; an empty scaffold never passes as 100%.
 
 ### Existing mandatory review passes
 
-Read by `@claude` (through `CLAUDE.md`) and by the Codex integration, which looks for the `Code Review Rules` heading. Three areas get a
+Both reviewers apply `Code Review Rules`. Three areas get a
 dedicated pass on every PR: Security, Tests and Compatibility. A flaw here is copied into every service that
 updates the library.
 

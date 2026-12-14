@@ -330,7 +330,7 @@ Also:
 
 ## Checks
 
-Run `make test` and `make lint` before pushing. `make cover-unit`, `make cover-integration`, `make cover-api`
+Run `make lint` before pushing. `make cover-unit`, `make cover-integration`, `make cover-api`
 run independent race-enabled uncached suites with an eight-minute test timeout. `make cover` runs every suite,
 then the supplementary union. All require `jq`; integration/API need PostgreSQL 18 (Docker or TEST_DATABASE_URL).
 
@@ -352,40 +352,11 @@ open its exact run through the source relay summary.
 Forks need no PR-write permission. README documents the boundaries and outstanding baseline gaps.
 
 [Go service workflow](../shared.md#go-service-workflow)
-- After the PR is open and all planned changes are pushed, request a review with one PR comment in Russian addressed
-  to both reviewers; it starts with `@codex @claude`:
 
-  ```
-  @codex @claude проведите ревью этого PR по Code Review Rules в AGENTS.md, включая разделы Security и Tests.
-  Замечания — на русском, inline на изменённых строках. Не придирайтесь к формулировкам документации и комментариев:
-  замечание по тексту только если он искажает поведение кода. Особое внимание: <что именно и почему>.
-  Перед содержательной проверкой выберите минимальный набор навыков из docs/review-skills/README.md,
-  прочитайте выбранные файлы SKILL.md из текущего коммита PR и примените подходящие к изменению проверки. В сводке укажите названия
-  применённых навыков, если применяли их; отсутствие навыка не отменяет обязательных проходов.
-  ```
+[Local tests and reviewers](../shared.md#local-tests-and-reviewers)
 
-  - `@claude` — `.github/workflows/claude.yml` (runs from the default branch), Claude Opus 5.5
-    (`claude-opus-5-5`, `--effort high`; FIN-204). Needs the Claude GitHub App and the `CLAUDE_CODE_OAUTH_TOKEN` secret.
-  - `@codex` — the Codex GitHub integration under the owner's ChatGPT subscription. Its model is chosen by OpenAI
-    and cannot be pinned from here; a pinned model would need the OpenAI API with per-token billing, which was
-    declined (FIN-103).
-<!-- local-only -->
-  - Claude review is requested only once `.github/workflows/claude.yml` is on `main`: its comment-triggered
-    workflow runs from the default branch. Codex review is independent and is requested whenever its
-    GitHub integration is available.
-  - Replies in threads and other comments never mention `@codex` or `@claude`: any mention with text starts them
-    again.
-- Waiting for the review: react to the PR's GitHub events when the session receives them; otherwise check 3 minutes
-  after the request, then every 2 minutes. A reviewer has answered when it posted its review or summary for the
-  latest commit; for Codex (`chatgpt-codex-connector[bot]`) «Didn't find any major issues» or a 👍 without a comment
-  also counts, only for the latest request/current commit. If Codex has no result after 5 minutes, request it
-  again on the current SHA; repeat every 5 minutes until a result, an explicit integration error or the owner's
-  stop command. Running and the eyes reaction are not results; no 15-minute cutoff applies to Codex.
-  Other reviewers silent for 15 minutes: report that in the PR and to the owner, then stop waiting for them.
-  The cycle ends when the requested reviewers answered the latest request and no thread is open (or their
-  explicit error/allowed timeout was reported). Follow the owner's choice of reviewers for the session.
-- Address findings in follow-up commits on the same branch, reply in the thread and resolve it, then request a
-  review again. Agents never merge a PR; the owner does.
+[Go service review requests](../shared.md#go-service-review-requests)
+[Review follow-up](../shared.md#review-follow-up)
 
 ## Code Review Rules
 
@@ -399,7 +370,7 @@ Forks need no PR-write permission. README documents the boundaries and outstandi
 
 ### Existing mandatory review passes
 
-Read by `@claude` (through `CLAUDE.md`) and by the Codex integration, which looks for the `Code Review Rules` heading. Two areas get a
+Both reviewers apply `Code Review Rules`. Two areas get a
 dedicated pass on every PR: Security and Tests.
 
 ### General

@@ -1,6 +1,10 @@
 <!-- GitHub repository 1455499666 at aec916871f27f768cedeb324944f9719c6775600 -->
 # Renovate GitHub Actions source
 
+## Workflow
+
+[Local tests and reviewers](../shared.md#local-tests-and-reviewers)
+
 ## Code Review Rules
 
 Skip style nits and personal naming preferences. Comment on wording in docs

@@ -231,7 +231,7 @@ Also:
 
 CI (table in `README.md`): `go mod tidy` clean, `go vet`, `go test -race` with PostgreSQL 18 in Docker and three independent statements coverage gates,
 golangci-lint, image build, and on PRs the migration checks (existing files unchanged, squawk on new ones). Run
-`make test` (or `make cover`) and `make lint` before pushing.
+`make lint` before pushing.
 
 `make test` and CI also run the Python script tests and check CHANGELOG format. Service releases follow
 `docs/releasing.md`: prepare a dated version section in a reviewed PR, wait for post-merge CI, then the owner
@@ -250,6 +250,9 @@ profiles, execution evidence and native tool reports. Open its exact run through
 honest baseline and the absent business API; configuring gates does not satisfy the unfinished service criteria.
 
 [Go service workflow](../shared.md#go-service-workflow)
+
+[Local tests and reviewers](../shared.md#local-tests-and-reviewers)
+
 [Go service review requests](../shared.md#go-service-review-requests)
 [Review follow-up](../shared.md#review-follow-up)
 
@@ -265,7 +268,7 @@ honest baseline and the absent business API; configuring gates does not satisfy 
 
 ### Existing mandatory review passes
 
-Read by `@claude` (through `CLAUDE.md`) and by the Codex integration, which looks for the `Code Review Rules` heading. Two areas get a
+Both reviewers apply `Code Review Rules`. Two areas get a
 dedicated pass on every PR: Security and Tests.
 
 ### General

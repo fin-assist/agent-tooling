@@ -413,11 +413,15 @@ class TestSharedMaterials(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch("codex_cli_review.ROOT", Path(directory)):
             root = Path(directory)
             (root / "rules/repositories").mkdir(parents=True)
-            for name in ("plainfin-cli", "go-ci"):
-                page = f"rules/repositories/{name}.md"
-                (root / page).write_bytes((ROOT / page).read_bytes())
+            page = "rules/repositories/go-ci.md"
+            (root / page).write_bytes((ROOT / page).read_bytes())
+            # Every current profile uses shared policy. Model a standalone profile explicitly.
+            (root / "rules/repositories/example.md").write_text(
+                f"<!-- GitHub repository 123 at {'a' * 40} -->\n"
+                "## Code Review Rules\n\nKeep state locking enabled.\n\n<!-- local-only -->\n"
+            )
             with patch.dict(os.environ, {
-                "GITHUB_REPOSITORY": "fin-assist/plainfin-cli", "GITHUB_REPOSITORY_ID": "1466483276",
+                "GITHUB_REPOSITORY": "fin-assist/example", "GITHUB_REPOSITORY_ID": "123",
             }):
                 self.assertIn("Keep state locking enabled.", repository_rules())
             with self.assertRaisesRegex(ValueError, "rules/shared.md"):
