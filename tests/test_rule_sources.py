@@ -33,7 +33,7 @@ class TestRuleSources(unittest.TestCase):
             cls.pages[path.stem] = path.read_text(encoding="utf-8")
 
     def test_inventory_and_review_rules(self):
-        policy = (RULES / "AGENTS.md").read_text(encoding="utf-8")
+        policy = self.shared["shared-review-rules"]
         self.assertEqual(active_headings(policy).count("### Minimum sufficient complexity (FIN-421)"), 1)
         ids = []
         standard_profiles = 0
@@ -42,18 +42,17 @@ class TestRuleSources(unittest.TestCase):
                 source = RULE_SOURCE.match(text)
                 self.assertIsNotNone(source)
                 ids.append(source[1])
-                profile = assemble_rules(text[source.end():], self.shared)
-                sections = validated_sections(profile)
+                page = text[source.end():]
                 review_text = "\n".join(
-                    block for path, blocks in sections if "## Code Review Rules" in path
+                    block for path, blocks in validated_sections(page) if "## Code Review Rules" in path
                     for example, block in blocks if not example
                 )
-                self.assertIn("](../AGENTS.md)", review_text)
-                result = [path[-1] for path, _ in sections if path]
+                self.assertIn("shared-review-rules", rule_links(review_text + "\n"))
+                result = active_headings(assemble_rules(page, self.shared))
                 self.assertEqual(result.count("## Code Review Rules"), 1)
                 links = rule_links(text)
                 self.assertIn("local-tests-and-reviewers", links)
-                if set(links) - {"local-tests-and-reviewers"}:
+                if set(links) - {"shared-review-rules", "local-tests-and-reviewers"}:
                     standard_profiles += 1
                     self.assertIn("review-skill-selection", links)
                     self.assertIn("mandatory-review-safeguards", links)

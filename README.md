@@ -44,7 +44,7 @@
 
 Ссылка [`$/actions/review`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idstepsuses)
 разрешается в коммите вызываемого workflow. Из этой версии обработчик читает
-[шаблон](prompts/review.md), [политику ревью](rules/AGENTS.md) и
+[шаблон](prompts/review.md), [политику ревью](rules/shared.md#shared-review-rules) и
 [инструкции репозитория](#инструкции-репозиториев). В журнале фиксируются
 [`job.workflow_sha`](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#job-context),
 base и head. GitHub API поставляет полный AGENTS.md базового коммита, при наличии
@@ -87,8 +87,12 @@ python3 -B -m unittest discover -s tests
 
 ## Инструкции репозиториев
 
-Для всех репозиториев действует [общая политика](rules/AGENTS.md).
-Повторно используемые разделы индивидуальных правил собраны в [rules/shared.md](rules/shared.md).
+Все общие правила находятся в [rules/shared.md](rules/shared.md).
+Раздел [Shared review rules](rules/shared.md#shared-review-rules) обязателен для всех репозиториев.
+В каждом профиле под заголовком `## Code Review Rules` оставьте на отдельной строке ссылку
+`[Shared review rules](../shared.md#shared-review-rules)`. Обработчик передаёт этот раздел
+один раз даже при отсутствии профиля. Остальные разделы он подключает по ссылкам из профиля.
+
 Откройте [файл репозитория](rules/repositories), например
 [go-grpc.md](rules/repositories/go-grpc.md). В нём находятся индивидуальные
 правила и ссылки на нужные разделы общего файла в порядке применения.

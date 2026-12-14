@@ -11,7 +11,7 @@ Do not start a live review as part of CI. Never merge without the owner's instru
 
 ## Code Review Rules
 
-Apply the [shared review policy](../AGENTS.md) and all linked sections of this profile.
+[Shared review rules](../shared.md#shared-review-rules)
 
 - Security. Check isolation of the model, credential and log boundaries, trusted local
   skills, cancellation and fail-closed behavior on invalid input. Never run PR code on the Mac.

@@ -27,6 +27,8 @@ COMMENT_EDIT_QUERY = "query($id:ID!){node(id:$id){... on IssueComment {body last
 RUNNER = Path.home() / ".local/share/plainfin/codex-review/current"
 MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
 RULES_PATH = "AGENTS.md"
+SHARED_RULES_PATH = "rules/shared.md"
+REVIEW_POLICY = "shared-review-rules"
 RELEASE_RULES_PATH = "docs/releasing.md"
 MAX_BLOB_BYTES = 256_000
 MAX_DIFF_LENGTH = 80_000
@@ -350,6 +352,9 @@ def assemble_rules(page, shared):
             if key in seen or key not in shared or title.lower().replace(" ", "-") != key:
                 raise ValueError(f"Invalid shared rule link {key!r}")
             seen.add(key)
+            # The prompt includes the mandatory policy once, even without a profile.
+            if key == REVIEW_POLICY:
+                continue
             part = indent(shared[key], part.partition("[")[0]) if list_indent else shared[key]
         elif not example and "shared.md" in part:
             raise ValueError("Unresolved rule link")
@@ -378,7 +383,7 @@ def repository_rules():
         raise ValueError(f"Missing or mismatched repository ID in {path}.")
     page = page[source.end():]
     selected = set(rule_links(page))
-    shared = rule_sections(required_text("rules/shared.md"), selected) if selected else {}
+    shared = rule_sections(required_text(SHARED_RULES_PATH), selected) if selected else {}
     return assemble_rules(page, shared)
 
 
@@ -495,9 +500,12 @@ def additional_rules(central, base):
 
 
 def source_prompt(pull, files, focus, rules):
-    shared = required_text("rules/AGENTS.md")
-    if not has_review_instructions(instruction_sections(shared)):
-        raise ValueError("Missing or empty Code Review Rules in rules/AGENTS.md.")
+    try:
+        sections = rule_sections(required_text(SHARED_RULES_PATH), {REVIEW_POLICY})
+        shared = sections.get(REVIEW_POLICY, "").rstrip()
+        validated_sections(shared)
+    except ValueError as error:
+        raise ValueError(f"Invalid review policy in {SHARED_RULES_PATH}: {error}") from error
     template = required_text("prompts/review.md")
     fields = {
         "repository": repository(), "number": pull["number"], "shared_sha": shared_sha(),

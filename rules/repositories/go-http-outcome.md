@@ -235,7 +235,7 @@ is added to the template, and N/A is never reported as 100% coverage.
 
 ## Code Review Rules
 
-Apply the [shared review policy](../AGENTS.md) and all linked sections of this profile.
+[Shared review rules](../shared.md#shared-review-rules)
 
 [Review skill selection](../shared.md#review-skill-selection)
 

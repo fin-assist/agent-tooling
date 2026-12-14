@@ -179,7 +179,7 @@ Workflows: every `actions/checkout` except `release.yml` sets `persist-credentia
 
 ## Code Review Rules
 
-Apply the [shared review policy](../AGENTS.md) and all linked sections of this profile.
+[Shared review rules](../shared.md#shared-review-rules)
 
 [Review skill selection](../shared.md#review-skill-selection)
 
