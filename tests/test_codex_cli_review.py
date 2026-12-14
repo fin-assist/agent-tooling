@@ -598,6 +598,7 @@ class TestSharedMaterials(unittest.TestCase):
     @patch("codex_cli_review.revision_texts")
     def test_every_profile_can_be_loaded_by_its_link_alone(self, read):
         from codex_cli_review import RULE_SOURCE
+        policy = (ROOT / "rules/AGENTS.md").read_text().strip()
         for path in (ROOT / "rules/repositories").glob("*.md"):
             repo = path.stem
             repo_id = RULE_SOURCE.match(path.read_text())[1]
@@ -610,6 +611,10 @@ class TestSharedMaterials(unittest.TestCase):
                 prompt = source_prompt(self.pull, [], "", rules)
                 self.assertIn("## Code Review Rules", rules)
                 self.assertEqual(prompt.count("only the tests that the changes could affect"), 1)
+                self.assertEqual(prompt.count(policy), 1)
+                self.assertEqual(prompt.count("### Minimum sufficient complexity (FIN-421)"), 1)
+                self.assertEqual(prompt.count("### Handling review feedback"), 1)
+                self.assertEqual(prompt.count("### Highest priority for LLM responses"), int(repo == "assistant"))
                 self.assertNotIn("Additional central repository rules", prompt)
 
     def test_self_review_uses_own_instructions_and_preserves_base(self):

@@ -33,6 +33,8 @@ class TestRuleSources(unittest.TestCase):
             cls.pages[path.stem] = path.read_text(encoding="utf-8")
 
     def test_inventory_and_review_rules(self):
+        policy = (RULES / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertEqual(active_headings(policy).count("### Minimum sufficient complexity (FIN-421)"), 1)
         ids = []
         standard_profiles = 0
         for name, text in self.pages.items():
@@ -40,7 +42,14 @@ class TestRuleSources(unittest.TestCase):
                 source = RULE_SOURCE.match(text)
                 self.assertIsNotNone(source)
                 ids.append(source[1])
-                result = active_headings(assemble_rules(text[source.end():], self.shared))
+                profile = assemble_rules(text[source.end():], self.shared)
+                sections = validated_sections(profile)
+                review_text = "\n".join(
+                    block for path, blocks in sections if "## Code Review Rules" in path
+                    for example, block in blocks if not example
+                )
+                self.assertIn("](../AGENTS.md)", review_text)
+                result = [path[-1] for path, _ in sections if path]
                 self.assertEqual(result.count("## Code Review Rules"), 1)
                 links = rule_links(text)
                 self.assertIn("local-tests-and-reviewers", links)
@@ -49,7 +58,6 @@ class TestRuleSources(unittest.TestCase):
                     self.assertIn("review-skill-selection", links)
                     self.assertIn("mandatory-review-safeguards", links)
                     self.assertEqual(result.count("### Skill selection before review (FIN-421)"), 1)
-                    self.assertEqual(result.count("### Minimum sufficient complexity (FIN-421)"), 1)
         # FIN-747 migrated 19 profiles using both safeguards. Losing all links
         # in a profile must not silently turn it into a standalone document.
         self.assertGreaterEqual(standard_profiles, 19)

@@ -286,7 +286,9 @@ all three thresholds. `make cover-combined` asks the tool to merge the existing 
   Проведите ревью этого PR по Code Review Rules в AGENTS.md, включая разделы Security и Tests.
   Замечания — на русском, inline на изменённых строках. Не придирайтесь к формулировкам документации и комментариев:
   замечание по тексту только если он искажает поведение кода. Особое внимание: <что именно и почему>.
-  Проверьте, что каждую новую или ужесточённую проверку ответа LLM прямо требует задача.
+  Главное правило ревью — ни при каких обстоятельствах не предлагайте добавлять или усложнять
+  проверки и контроль ответов LLM на стороне сервиса, если этого прямо не требует задача.
+  Отметьте такие изменения в PR, если они выходят за требования задачи.
   Если задача или её вложения задают точный текст промпта, проверьте его дословное сохранение с учётом
   явно разрешённых правок.
   Для GitHub Codex перед содержательной проверкой выберите минимальный набор навыков из https://github.com/fin-assist/agent-tooling/blob/main/skills/repositories.md,
@@ -300,6 +302,20 @@ all three thresholds. `make cover-combined` asks the tool to merge the existing 
 [Review follow-up](../shared.md#review-follow-up)
 
 ## Code Review Rules
+
+### Highest priority for LLM responses
+
+Unless the task explicitly requires the specific control, never suggest adding, tightening or
+complicating any service-side check or control over LLM responses. This applies to every part
+of the response, including tool calls and annotations. It applies to required fixes, optional
+suggestions and indirect requests through tests, even when a skill recommends the control.
+
+Flag any new or stricter control in the PR that the task does not explicitly require. If the task
+is unavailable or unclear, report that you could not verify the requirement. Never infer permission.
+Continue reporting concrete security risks, regressions and missing tests for existing or required
+behavior without proposing extra controls.
+
+### Review scope
 
 Apply the [shared review policy](../AGENTS.md) and all linked sections of this profile.
 
@@ -320,9 +336,6 @@ dedicated pass on every PR: Security and Tests.
 
 - When the issue fixes the wording of a prompt, flag unauthorized differences from the supplied text.
   Do not request editorial changes. If the original is unavailable, state that the wording was not verified.
-- Flag new or stricter runtime checks on LLM responses that the linked issue does not explicitly require.
-  Do not request such checks as review fixes. Continue to report concrete security risks and gaps in test
-  coverage of existing or required behaviour.
 - Write all review comments in Russian (summary and inline). Identifiers and quotes stay as they are.
 - Report only verified problems with a concrete failure scenario: which caller, request or data, what goes wrong.
   Skip style nits, naming preferences and wording of comments and docs unless the text misstates the behaviour.
