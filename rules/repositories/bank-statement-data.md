@@ -305,7 +305,7 @@ dedicated pass on every PR: Security and Tests.
   unbounded load), not a guess.
 - Post each finding as an inline comment on the changed line. The summary lists what was checked, with a
   «Безопасность» part and a «Тесты» part; «not affected» is a valid answer, with one line why.
-- Check that the PR references its YouTrack issue and updates `README.md`, this file and `docs/` when it changes
+- Check that the PR references its YouTrack issue and updates `README.md` and `docs/` when it changes
   what they describe.
 
 ### Security

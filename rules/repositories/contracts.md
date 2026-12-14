@@ -6,10 +6,9 @@ LLM assistant): the client REST API (mobile client ↔ `bank-bff`) and the inter
 repository is the source of truth for them. This file is the
 orientation map: read it and `README.md` first, then open only the sections the task touches — `docs/api.md` is long.
 
-## Keep this file current
+## Keep documentation current
 
-A PR that changes what this file or `README.md` says (layout, CI checks, conventions, process) updates them in the
-same PR.
+Update `README.md` in the same PR when its description changes.
 
 ## Where things are decided
 
@@ -265,7 +264,7 @@ its first implementation: a flaw merged here is copied into the backend and ever
 - Post each finding as an inline comment on the changed line (a review conversation that can be resolved), not only
   in a summary comment. The summary lists what was checked, with a «Безопасность» part and a «Расширяемость» part;
   «not affected» is a valid answer for either, with one line why.
-- Check that the PR updates `README.md` and this file when it changes what they describe, and that it references
+- Check that the PR updates `README.md` when its description changes, and that it references
   its YouTrack issue (and names the client issue for a contract change).
 
 ### Security

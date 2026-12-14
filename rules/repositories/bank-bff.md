@@ -31,7 +31,7 @@ The owner's latest decision and contracts take precedence over copied template a
 - Dockerfile, compose.yaml, deploy/systemd/bank-bff.service: packaging and stand example.
 - Makefile, .github/workflows/ci.yml, .github/workflows/qase90.yml, .finassist-ci.json: relay checks and shared lint profile.
 - .github/workflows/codex-cli-review.yml:
-  Owner-invoked @openai-review with optional focus. One workflow runs read-only review on the
+  Shared review with optional owner focus. One workflow runs read-only review on the
   restricted macOS runner and publishes inline findings from a separate GitHub-hosted job.
 - docs/codex-cli-review.md: operating instructions. The shared workflow, request and
   publication checks and their tests live in fin-assist/agent-tooling.

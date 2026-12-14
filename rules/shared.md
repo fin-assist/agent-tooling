@@ -103,11 +103,10 @@ verified bootstrap; never restore a local executable controller or run consumer 
 
 # Go library conventions
 
-## Keep this file current
+## Keep documentation current
 
-A PR that changes what this file, `README.md`, `CHANGELOG.md` or `docs/` say (layout, API, commands, CI checks,
-conventions, process) updates them in the same PR. A library made from the template rewrites the first paragraph
-for itself: what it does, its YouTrack issue, which services use it.
+Update `README.md`, `CHANGELOG.md` and `docs/` in the same PR when their descriptions change.
+For a new library, describe its purpose, YouTrack issue and callers in its central profile.
 
 ## Where things are decided
 
@@ -387,10 +386,10 @@ To repeat a run locally, set `FINASSIST_CI_REVISION` to its reported SHA.
 
 # Go service documentation
 
-## Keep this file current
+## Keep documentation current
 
-A PR that changes what this file, `README.md` or `docs/` say (layout, commands, CI checks, conventions, process)
-updates them in the same PR. A service made from the template rewrites the first paragraph for itself.
+Update `README.md` and `docs/` in the same PR when their descriptions change.
+Describe a service created from the template in its own central profile.
 - Blocks between `<!-- generated:… -->` markers are produced from code; do not edit them by hand. The tables of
   `docs/config.md` come from `Vars` in `internal/config/vars.go`: a new variable or default is a line there, then
   `go test ./internal/config -run TestUnitDocIsCurrent -update`. `go test` fails on a stale table, on a variable read
@@ -481,6 +480,9 @@ coverage/security gate. See `docs/shared-service-ci.md`; common regressions live
 
 # Local tests and reviewers
 
+- Maintain agent instructions and settings in fin-assist/agent-tooling alone. If a change affects a
+  central profile, link its update from the consumer PR. Keep the consumer's AGENTS.md and skill
+  catalog as links and delegate command handling to the shared workflow.
 - Apply the [shared review policy](AGENTS.md) and every linked section of the repository profile.
   For GitHub Codex use the profile's GitHub repository ID in the [skill map](../skills/repositories.md).
   Read instructions, assignments, skills and references from one trusted agent-tooling revision.

@@ -221,7 +221,7 @@ updates the library.
 - Post each finding as an inline comment on the changed line. The summary lists what was checked, with a
   «Безопасность», a «Тесты» and a «Совместимость» part; «not affected» is a valid answer, with one line why.
 - Check that the PR references its YouTrack issue, adds its `CHANGELOG.md` line (including docs/test/CI-only PRs),
-  and updates `README.md` («Внедрение»), this file and `docs/` when it changes what they describe.
+  and updates `README.md` («Внедрение») and `docs/` when it changes what they describe.
 
 [Go library review criteria](../shared.md#go-library-review-criteria)
 
