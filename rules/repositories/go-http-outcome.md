@@ -231,15 +231,10 @@ is added to the template, and N/A is never reported as 100% coverage.
 [Local tests and reviewers](../shared.md#local-tests-and-reviewers)
 
 [Go library review requests](../shared.md#go-library-review-requests)
-[Review follow-up](../shared.md#review-follow-up)
 
 ## Code Review Rules
 
-Apply the [shared review policy](../AGENTS.md) and all linked sections of this profile.
-
-[Review skill selection](../shared.md#review-skill-selection)
-
-[Mandatory review safeguards](../shared.md#mandatory-review-safeguards)
+[Shared review rules](../shared.md#shared-review-rules)
 
 [Go constants in review](../shared.md#go-constants-in-review)
 

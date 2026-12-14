@@ -22,7 +22,7 @@ This repository owns reusable Go CI, lint profiles and their regression tests. I
   artifact selection, SSH and the report. Keep the stage dispatch credential in the main-only
   `stage-request` Environment, separate from production.
 - Ordinary source PRs require owner authorization to merge. Do not change protections or secrets.
-- Include Security and Tests in both requests. After a pushed fix, reply/resolve findings and request both immediately without waiting for CI.
+- Include Security and Tests in both requests. Do not wait for CI before requesting re-review after a fix.
 - FIN-456 owns one shared Renovate controller/regression suite in `common/renovate/`; `.github/renovate-policy.json`,
   `renovate-base.json` remain caller data. See `docs/shared-renovate.md` and `docs/renovate-policy.md`. Run affected policy tests with a process timeout.
   `shared-source` remains required alongside both policy checks. Go compiler/toolchain updates, including
@@ -44,16 +44,12 @@ Review scope for both commands (repository skill selection applies to GitHub Cod
 
 ## Code Review Rules
 
-Apply the [shared review policy](../AGENTS.md) and all linked sections of this profile.
+[Shared review rules](../shared.md#shared-review-rules)
 
 Skip style nits and personal naming preferences. Comment on wording in docs
 and code comments only when it misrepresents behavior or makes it ambiguous.
 
 Go constant placement is not applicable to this repository's current non-Go code.
-
-[Review skill selection](../shared.md#review-skill-selection)
-
-[Mandatory review safeguards](../shared.md#mandatory-review-safeguards)
 
 ### Security
 

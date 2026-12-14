@@ -226,15 +226,10 @@ Applies when handwritten Go code in this repository needs to build SQL queries.
   - `@codex` — the Codex GitHub integration, under the owner's ChatGPT subscription. Its model is chosen by OpenAI and
     cannot be pinned from here; a pinned model would need the OpenAI API with per-token billing, which was declined
     (FIN-103).
-[Review follow-up](../shared.md#review-follow-up)
 
 ## Code Review Rules
 
-Apply the [shared review policy](../AGENTS.md) and all linked sections of this profile.
-
-[Review skill selection](../shared.md#review-skill-selection)
-
-[Mandatory review safeguards](../shared.md#mandatory-review-safeguards)
+[Shared review rules](../shared.md#shared-review-rules)
 
 ### Go constants (FIN-421)
 

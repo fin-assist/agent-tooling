@@ -49,16 +49,12 @@ Review scope for both commands (repository skill selection applies to GitHub Cod
 
 ## Code Review Rules
 
-Apply the [shared review policy](../AGENTS.md) and all linked sections of this profile.
+[Shared review rules](../shared.md#shared-review-rules)
 
 Skip style nits and personal naming preferences. Comment on wording in docs
 and code comments only when it misrepresents behavior or makes it ambiguous.
 
 Go constant placement is not applicable to this repository's current non-Go code.
-
-[Review skill selection](../shared.md#review-skill-selection)
-
-[Mandatory review safeguards](../shared.md#mandatory-review-safeguards)
 
 ### Existing mandatory review passes
 

@@ -33,26 +33,27 @@ class TestRuleSources(unittest.TestCase):
             cls.pages[path.stem] = path.read_text(encoding="utf-8")
 
     def test_inventory_and_review_rules(self):
+        policy = self.shared["shared-review-rules"]
+        headings = active_headings(policy)
+        for heading in ("### Minimum sufficient complexity (FIN-421)", "### Review skill selection",
+                        "### Mandatory review safeguards", "### Review follow-up"):
+            self.assertEqual(headings.count(heading), 1, heading)
         ids = []
-        standard_profiles = 0
         for name, text in self.pages.items():
             with self.subTest(repository=name):
                 source = RULE_SOURCE.match(text)
                 self.assertIsNotNone(source)
                 ids.append(source[1])
-                result = active_headings(assemble_rules(text[source.end():], self.shared))
+                page = text[source.end():]
+                review_text = "\n".join(
+                    block for path, blocks in validated_sections(page) if "## Code Review Rules" in path
+                    for example, block in blocks if not example
+                )
+                self.assertIn("shared-review-rules", rule_links(review_text + "\n"))
+                result = active_headings(assemble_rules(page, self.shared))
                 self.assertEqual(result.count("## Code Review Rules"), 1)
                 links = rule_links(text)
                 self.assertIn("local-tests-and-reviewers", links)
-                if set(links) - {"local-tests-and-reviewers"}:
-                    standard_profiles += 1
-                    self.assertIn("review-skill-selection", links)
-                    self.assertIn("mandatory-review-safeguards", links)
-                    self.assertEqual(result.count("### Skill selection before review (FIN-421)"), 1)
-                    self.assertEqual(result.count("### Minimum sufficient complexity (FIN-421)"), 1)
-        # FIN-747 migrated 19 profiles using both safeguards. Losing all links
-        # in a profile must not silently turn it into a standalone document.
-        self.assertGreaterEqual(standard_profiles, 19)
         self.assertEqual(len(ids), len(set(ids)))
 
     def test_one_edit_reaches_all_profiles(self):
@@ -83,7 +84,7 @@ class TestRuleSources(unittest.TestCase):
             self.assertGreaterEqual(len(names), 2, key)
 
     def test_shared_edit_only_affects_subscribers(self):
-        key = "review-skill-selection"
+        key = "postgresql-review"
         edited = {**self.shared, key: self.shared[key] + "Update\n"}
         changed = {n for n, p in self.pages.items() if assemble_rules(p, self.shared) != assemble_rules(p, edited)}
         self.assertEqual(changed, {n for n, p in self.pages.items() if key in rule_links(p)})

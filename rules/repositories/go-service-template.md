@@ -268,17 +268,12 @@ common/tests/test_quality.py and run in source CI. Local Python tests check cons
 [Local tests and reviewers](../shared.md#local-tests-and-reviewers)
 
 [Go service review requests](../shared.md#go-service-review-requests)
-[Review follow-up](../shared.md#review-follow-up)
 
 ## Code Review Rules
 
-Apply the [shared review policy](../AGENTS.md) and all linked sections of this profile.
-
-[Review skill selection](../shared.md#review-skill-selection)
+[Shared review rules](../shared.md#shared-review-rules)
 
 [PostgreSQL review](../shared.md#postgresql-review)
-
-[Mandatory review safeguards](../shared.md#mandatory-review-safeguards)
 
 [Go constants in review](../shared.md#go-constants-in-review)
 
