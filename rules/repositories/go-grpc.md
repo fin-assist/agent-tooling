@@ -21,7 +21,6 @@ Read README.md and this file before changes.
 | Versions, compatibility, releases, Renovate | `docs/releasing.md`, `CHANGELOG.md`, `.github/workflows/release.yml`, `renovate.json` |
 | Independent statements coverage guards and changelog checks | `scripts/` |
 | CI, lint | `.github/workflows/ci.yml`, `.github/workflows/private-ci-inputs.yml`, `.finassist-ci.json` (shared source and overrides), `Makefile` |
-| PR review by Claude | `.github/workflows/claude.yml` |
 
 ### Stack
 
@@ -142,10 +141,15 @@ the PR with why it is needed: every service that imports the library inherits it
 [Go library checks](../shared.md#go-library-checks)
 
 [Go library workflow](../shared.md#go-library-workflow)
+
+[Local tests and reviewers](../shared.md#local-tests-and-reviewers)
+
 [Go library review requests](../shared.md#go-library-review-requests)
 [Review follow-up](../shared.md#review-follow-up)
 
 ## Code Review Rules
+
+Apply the [shared review policy](../AGENTS.md) and all linked sections of this profile.
 
 [Review skill selection](../shared.md#review-skill-selection)
 
@@ -155,7 +159,7 @@ the PR with why it is needed: every service that imports the library inherits it
 
 ### Existing mandatory review passes
 
-Read by `@claude` (through `CLAUDE.md`) and by the Codex integration, which looks for the `Code Review Rules` heading. Three areas get a
+Both reviewers apply `Code Review Rules`. Three areas get a
 dedicated pass on every PR: Security, Tests and Compatibility. A flaw here is copied into every service that
 updates the library.
 

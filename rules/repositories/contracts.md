@@ -3,7 +3,7 @@
 
 API contracts of «Понятные финансы» (B2C personal finance: OFX statement import from T-Bank, operations, analytics,
 LLM assistant): the client REST API (mobile client ↔ `bank-bff`) and the internal gRPC between Go services. This
-repository is the source of truth for them. Read by Claude Code (through `CLAUDE.md`) and by Codex. This file is the
+repository is the source of truth for them. This file is the
 orientation map: read it and `README.md` first, then open only the sections the task touches — `docs/api.md` is long.
 
 ## Keep this file current
@@ -54,8 +54,6 @@ same PR.
 | Error wire examples and OpenAPI boundaries (FIN-224): REST/SSE/history, old responses, open codes/severity, Unicode text, REST retryable boolean | `fixtures/errors/presentation.json`, `scripts/test_error_presentation.py` |
 | Reference calculation that produces the expected responses (`docs/calc.md`) | `tools/refcalc/` (Python, stdlib only; tests — spec examples) |
 | Go coverage reports and regression tests | `scripts/coverage-diff.py`, `scripts/test_coverage_diff.py` |
-| Review profile skills, selection and acceptance scenarios (FIN-421) | `docs/review-skills/` (`README.md` — catalog, `acceptance.md` — scenarios) |
-| PR review by Claude | `.github/workflows/claude.yml` |
 | Pre-provider personal-data consent and 14+ confirmation (FIN-363) | `docs/api.md` 1.1–1.3, `user/v1/user.proto`; durable evidence, pinned version, old attempts, PHONE_VERIFICATION_UNKNOWN_TIMEOUT (default 5m, immutable per-attempt deadline) with owner-accepted late-call/duplicate risk, separate 24-hour abandoned proof retention and rollout — `docs/grpc-api.md` 7.1; consumers FIN-364/365 |
 | Passkey registration and sign-in (FIN-664) | `docs/api.md` 1.8, `docs/grpc-api.md` 7.1 and `user/v1/passkey.proto`. Sign-in rejects a spent challenge even on the same idempotency key. Runtime FIN-666, Android and mock FIN-665 |
 
@@ -68,8 +66,7 @@ CI (`.github/workflows/ci.yml`, table in `README.md`): `redocly lint`, `oasdiff 
 `buf lint`, `buf breaking`, `check_error_registry.py`, `check_error_spec_stable.py` (error_spec of existing codes
 unchanged against the PR base; the owner accepts a change with `breaking-accepted`), and the Go module job (`gen/go` equals a fresh
 `scripts/generate.sh`, `go build`, `go vet`, race tests with coverage in both `gen/go` and `tools`,
-and `scripts/test_coverage_diff.py`). Run them locally before pushing (commands in `README.md`,
-«CI»). A PR that changes `proto/` commits the regenerated `gen/go`. `buf` is pinned twice — `tools/go.mod` and
+and `scripts/test_coverage_diff.py`). Run the affected tests and applicable checks locally before pushing (see `README.md`, «CI»). A PR that changes `proto/` commits the regenerated `gen/go`. `buf` is pinned twice — `tools/go.mod` and
 `BUF_VERSION` in `ci.yml` — and CI fails when they differ. The calculation fixtures job runs the reference
 calculation tests and requires `fixtures/calc/expected` to equal a fresh scenario run that passes `openapi.yaml`
 (block `data` against its primitive's schema) and covers every response field — an uncovered field needs a scenario
@@ -205,45 +202,36 @@ Applies when handwritten Go code in this repository needs to build SQL queries.
 
 ## Workflow
 
+[Local tests and reviewers](../shared.md#local-tests-and-reviewers)
+
 - Branches: `<kind>/<slug>` — `feature/…`, `fix/…`, `tooling/…`. No release branches here: a PR targets `main`.
   Commits: imperative English subject (`Add …`, `Fix …`, `Address review: …`).
 - PR title and description in Russian: what changed and why, which client issue follows, deviations from
   mockups/docs, how it was checked. A PR for a single YouTrack issue starts its title with the issue key
   (`FIN-42 Курсор в поиске операций`); a PR for several issues lists all of them in the description, each linked
   (`https://finassist.youtrack.cloud/issue/FIN-<n>`). No issue — no key in the title.
-- After the PR is open and all planned changes are pushed, request a review with one PR comment in Russian
-  addressed to both reviewers: it starts with `@codex @claude`, and the text after them is addressed to both (never
-  «@claude, …» alone — Codex reads the same comment):
+- Append the following review scope to each command. The catalog instructions apply to GitHub Codex only.
 
   ```
-  @codex @claude проведите ревью этого PR по Code Review Rules в AGENTS.md, включая разделы Security и
+  Проведите ревью этого PR по Code Review Rules в AGENTS.md, включая разделы Security и
   Extensibility. Замечания — на русском, inline на изменённых строках. Не придирайтесь к формулировкам
   документации: стиль, словоупотребление, опечатки и неточности, не меняющие смысл, не комментируйте — замечание по
   тексту только если формулировка искажает смысл поля или поведения, допускает двойное прочтение при реализации
   или противоречит openapi/proto либо другой части документации; на проходы Security и Extensibility это
   ограничение не распространяется. Особое внимание: <что именно и почему>.
-  Перед содержательной проверкой выберите минимальный набор навыков из docs/review-skills/README.md,
-  прочитайте выбранные файлы SKILL.md из текущего коммита PR и примените подходящие к изменению проверки. В сводке укажите названия
+  Для GitHub Codex перед содержательной проверкой выберите минимальный набор навыков из https://github.com/fin-assist/agent-tooling/blob/main/skills/repositories.md,
+  прочитайте выбранные файлы SKILL.md из той же ревизии agent-tooling и примените подходящие к изменению проверки. В сводке укажите названия
   применённых навыков, если применяли их; отсутствие навыка не отменяет обязательных проходов.
   ```
 
-  - `@claude` — `.github/workflows/claude.yml` (runs from the default branch), Claude Opus 5.5 (`claude-opus-5-5`,
-    with `--effort high`, set in `claude_args`; FIN-204). Needs the Claude GitHub App and the
-    `CLAUDE_CODE_OAUTH_TOKEN` secret.
   - `@codex` — the Codex GitHub integration, under the owner's ChatGPT subscription. Its model is chosen by OpenAI and
     cannot be pinned from here; a pinned model would need the OpenAI API with per-token billing, which was declined
     (FIN-103).
-<!-- local-only -->
-- Waiting for the review: when the session receives the PR's GitHub events (reviews, comments, CI), react to them
-  instead of polling. Otherwise check 3 minutes after the request, then every 2 minutes. A reviewer has answered when
-  it posted its review or summary for the latest commit; for Codex (`chatgpt-codex-connector[bot]`) «Didn't find any
-  major issues» or a 👍 reaction without a comment also counts. If a reviewer has not answered within 15 minutes of
-  the last request, say so in the PR and to the owner and stop waiting for it. The cycle ends when both reviewers have answered the latest
-  request and no review thread is open.
-- Address review findings in follow-up commits on the same branch, reply in the conversation and resolve it; then
-  request a review again and wait the same way. Agents never merge a PR; the owner does.
+[Review follow-up](../shared.md#review-follow-up)
 
 ## Code Review Rules
+
+Apply the [shared review policy](../AGENTS.md) and all linked sections of this profile.
 
 [Review skill selection](../shared.md#review-skill-selection)
 
@@ -258,7 +246,7 @@ Do not merge constants of different meanings merely because the values match, or
 
 ### Existing mandatory review passes
 
-Read by `@claude` (through `CLAUDE.md`) and by the Codex integration, which looks for the `Code Review Rules` heading. Two areas get a
+Both reviewers apply `Code Review Rules`. Two areas get a
 dedicated pass on every PR: Security and Extensibility (below). A contract outlives
 its first implementation: a flaw merged here is copied into the backend and every client.
 

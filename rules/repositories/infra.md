@@ -23,20 +23,22 @@ Infrastructure of «Понятные финансы». Read README.md and stage/
 Current scope includes the FIN-149 single-host systemd stage and permanent production infrastructure. For production, read docs/prod/README.md. Use synthetic data for infrastructure tests.
 Sources: service repositories' deploy/systemd and docs/config.md, contracts docs, Confluence architecture.
 Keep stage/README.md current. Never commit credentials, private keys, signed user tokens or real statement data.
-Run Python tests with a process timeout. Real nginx/systemd checks run on Linux CI; missing checks are not success.
+Run affected Python tests with a process timeout. Real nginx/systemd checks run on Linux CI; missing checks are not success.
 No deploy, data deletion, version tags, branch-protection changes or merge without the owner's explicit command.
 
 ## Workflow
 
-Branch tooling/… or fix/… from main, PR to main. PR text is Russian, references FIN task.
-Review Security and Tests separately. Request Codex; Claude only if its workflow already exists in main.
+[Local tests and reviewers](../shared.md#local-tests-and-reviewers)
 
-Review request template:
+Branch tooling/… or fix/… from main, PR to main. PR text is Russian, references FIN task.
+Review Security and Tests separately.
+
+Review scope for both commands (repository skill selection applies to GitHub Codex only):
 
 ```text
-@codex @claude проведите ревью по Code Review Rules в AGENTS.md, включая существующие обязательные проходы.
-  Перед содержательной проверкой выберите минимальный набор навыков из docs/review-skills/README.md.
-  Прочитайте выбранные файлы SKILL.md из текущего коммита PR и примените подходящие к изменению проверки.
+Проведите ревью по Code Review Rules в AGENTS.md, включая существующие обязательные проходы.
+  Для GitHub Codex перед содержательной проверкой выберите минимальный набор навыков из https://github.com/fin-assist/agent-tooling/blob/main/skills/repositories.md.
+  Для GitHub Codex прочитайте выбранные SKILL.md из той же ревизии agent-tooling. Для OpenAI Review используйте навыки на Mac.
   В сводке укажите названия применённых навыков, если применяли их; отсутствие навыка не отменяет обязательных проходов.
 Замечания — на русском, inline на изменённых строках.
 Не придирайтесь к стилю и выбору имён. Замечания к формулировкам в документации
@@ -44,9 +46,10 @@ Review request template:
 поведение системы.
 ```
 
-<!-- local-only -->
 
 ## Code Review Rules
+
+Apply the [shared review policy](../AGENTS.md) and all linked sections of this profile.
 
 Skip style nits and personal naming preferences. Comment on wording in docs
 and code comments only when it misrepresents behavior or makes it ambiguous.
@@ -84,17 +87,7 @@ FIN-540: `stage-service.yml` authenticates the source service workflow and handl
 Protocol 2 reuses verified CI binaries and the same host lock. Keep the durable working-release
 history, migration compatibility check and MainPID executable checks together in stage_release.py.
 
-## Claude reviewer
-
-FIN-412: `.github/workflows/claude.yml` handles intentional mentions in PR comments/reviews.
-A read-only, no-checkout job queries the live PR and permits the write-enabled job only for open
-same-repository PRs. Standalone issues and fork PRs must not reach that job. Keep Claude's normal
-write-access actor checks enabled; do not enable arbitrary bots or non-write collaborators.
-The project configuration is Claude Opus 5.5 with high effort and the inline-comment tool enabled.
-Review Security and Tests separately and report verified findings inline in Russian.
-Activation requires the Claude GitHub App and an accessible `CLAUDE_CODE_OAUTH_TOKEN` secret.
-Comment-triggered workflows run from the default branch: request Claude only after the workflow
-exists in main. Review jobs never reference the stage Environment or receive its deploy credentials.
+Review jobs never reference the stage Environment or receive its deploy credentials.
 
 ## Renovate policy (FIN-447)
 

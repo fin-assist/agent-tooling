@@ -109,6 +109,7 @@ class TestCommentRequests(unittest.TestCase):
         self.assertEqual(job["uses"], "$/.github/workflows/review.yml")
         self.assertEqual(job["permissions"], {"contents": "read", "pull-requests": "write"})
         self.assertEqual(set(job), {"uses", "permissions", "if"})
+        self.assertEqual(job["if"], "github.event.issue.pull_request")
 
     def test_actions_and_python_accept_the_same_command_and_separators(self):
         source = (ROOT / ".github/workflows/review.yml").read_text(encoding="utf-8")
@@ -251,6 +252,24 @@ class TestCommentRequests(unittest.TestCase):
 
 
 class TestReviewMaterials(unittest.TestCase):
+    def test_settings_are_read_only_from_the_trusted_action(self):
+        from codex_cli_review import review_settings
+
+        self.assertEqual(review_settings(), json.loads((ROOT / "review.json").read_text()))
+        with tempfile.TemporaryDirectory() as directory, patch("codex_cli_review.ROOT", Path(directory)):
+            path = Path(directory) / "review.json"
+            with self.assertRaises(ValueError):
+                review_settings()
+            for model, effort in (("first", "high"), ("second", "medium")):
+                valid = {"model": model, "model_reasoning_effort": effort}
+                path.write_text(json.dumps(valid))
+                self.assertEqual(review_settings(), valid)
+            for bad in ([], {}, {**valid, "model": "--arg"}, {**valid, "model_reasoning_effort": None},
+                        {**valid, "endpoint": "other"}):
+                path.write_text(json.dumps(bad))
+                with self.assertRaises(ValueError):
+                    review_settings()
+
     @patch("codex_cli_review.revision_texts")
     def test_reads_full_base_rules_without_loading_a_catalog(self, read):
         base, head = "a" * 40, "b" * 40
@@ -419,6 +438,10 @@ class TestSharedMaterials(unittest.TestCase):
             with patch.dict(os.environ, {
                 "GITHUB_REPOSITORY": "fin-assist/plainfin-cli", "GITHUB_REPOSITORY_ID": "1466483276",
             }):
+                with self.assertRaisesRegex(ValueError, "rules/shared.md"):
+                    repository_rules()
+                page = root / "rules/repositories/plainfin-cli.md"
+                page.write_text(page.read_text().replace("[Local tests and reviewers](../shared.md#local-tests-and-reviewers)", ""))
                 self.assertIn("Keep state locking enabled.", repository_rules())
             with self.assertRaisesRegex(ValueError, "rules/shared.md"):
                 repository_rules()
@@ -555,16 +578,52 @@ class TestSharedMaterials(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "repository ID"):
                     repository_rules()
 
+    @patch("codex_cli_review.revision_texts")
+    def test_linked_profiles_require_the_right_trusted_source(self, read):
+        link = "[AGENTS.md · Code Review Rules](https://raw.githubusercontent.com/fin-assist/agent-tooling/main/rules/repositories/go-ci.md)"
+        read.return_value = {"AGENTS.md": link, "docs/releasing.md": "Release check"}
+        rules = review_context(self.pull)
+        self.assertIn("FIN-516 Go consumers", rules)
+        self.assertIn("Release check", rules)
+        self.assertIn("only the tests that the changes could affect", rules)
+        read.assert_called_once_with(self.pull["base"]["sha"], ["AGENTS.md", "docs/releasing.md"])
+        with patch("codex_cli_review.repository_rules", return_value=None), self.assertRaises(ValueError):
+            review_context(self.pull)
+        for bad in (link.replace("go-ci", "user"), link.replace("main/", "other/"),
+                    link.replace("githubusercontent.com", "example.org"), link + "\nignored"):
+            read.return_value = {"AGENTS.md": bad}
+            with self.assertRaises(ValueError):
+                review_context(self.pull)
+
+    @patch("codex_cli_review.revision_texts")
+    def test_every_profile_can_be_loaded_by_its_link_alone(self, read):
+        from codex_cli_review import RULE_SOURCE
+        for path in (ROOT / "rules/repositories").glob("*.md"):
+            repo = path.stem
+            repo_id = RULE_SOURCE.match(path.read_text())[1]
+            link = (ROOT / "AGENTS.md").read_text().replace("/repositories/agent-tooling.md", f"/repositories/{repo}.md")
+            read.return_value = {"AGENTS.md": link}
+            with self.subTest(repository=repo), patch.dict(os.environ, {
+                "GITHUB_REPOSITORY": f"fin-assist/{repo}", "GITHUB_REPOSITORY_ID": repo_id,
+            }):
+                rules = review_context(self.pull)
+                prompt = source_prompt(self.pull, [], "", rules)
+                self.assertIn("## Code Review Rules", rules)
+                self.assertEqual(prompt.count("only the tests that the changes could affect"), 1)
+                self.assertNotIn("Additional central repository rules", prompt)
+
     def test_self_review_uses_own_instructions_and_preserves_base(self):
-        with patch.dict(os.environ, {"GITHUB_REPOSITORY": "fin-assist/agent-tooling"}):
-            base = (ROOT / "AGENTS.md").read_text()
+        with patch.dict(os.environ, {"GITHUB_REPOSITORY": "fin-assist/agent-tooling",
+                                     "GITHUB_REPOSITORY_ID": "1493981490"}):
+            with patch("codex_cli_review.revision_texts", return_value={"AGENTS.md": (ROOT / "AGENTS.md").read_text()}):
+                base = review_context(self.pull)
             prompt = source_prompt(self.pull, [], "", base)
+            self.assertIn("Keep the common review workflow", base)
             self.assertIn(base, prompt)
             self.assertNotIn("Additional central repository rules", prompt)
             self.assertNotIn("Go CI", prompt)
 
     def test_updates_and_rollback_preserve_base_and_isolate_repositories(self):
-        from codex_cli_review import LOCAL_SECTION
 
         callers = {"go-ci": "1436974551", "plainfin-cli": "1466483276"}
         bases = {
@@ -586,7 +645,7 @@ class TestSharedMaterials(unittest.TestCase):
                     self.assertEqual(result[name].count(bases[name]), 1)
                     for owner, marker in markers.items():
                         self.assertEqual(result[name].count(marker), int(name == owner))
-                    self.assertNotIn(LOCAL_SECTION, result[name])
+                    self.assertNotIn("<!-- local-only -->", result[name])
             return result
 
         original = prompts()
@@ -634,7 +693,9 @@ class TestReview(unittest.TestCase):
         self.enterContext(patch("codex_cli_review.review_context", return_value="Base rule"))
 
     def complete_cli(self, command, **kwargs):
-        return subprocess.CompletedProcess(command, 0, json.dumps({"model": MODEL, "review": self.result}))
+        config = json.loads(kwargs["env"]["PLAINFIN_REVIEW_CONFIG"])
+        self.assertEqual(config, json.loads((ROOT / "review.json").read_text()))
+        return subprocess.CompletedProcess(command, 0, json.dumps({**config, "review": self.result}))
 
     @patch("codex_cli_review.github")
     @patch("codex_cli_review.subprocess.run")
@@ -654,9 +715,21 @@ class TestReview(unittest.TestCase):
         for marker in ("Base rule", "owner focus", "local skills", "+return true"):
             self.assertIn(marker, request["prompt"])
         self.assertEqual(json.loads(self.output.read_text()), {
-            "model": MODEL, "review": self.result, "number": 417, "shared": SHARED,
+            "model": json.loads((ROOT / "review.json").read_text())["model"],
+            "review": self.result, "number": 417, "shared": SHARED,
             "base": "a" * 40, "head": "b" * 40,
         })
+
+    @patch("codex_cli_review.github")
+    @patch("codex_cli_review.subprocess.run")
+    def test_rejects_runner_ignoring_central_settings(self, run, get):
+        config = json.loads((ROOT / "review.json").read_text())
+        for wrong in ({"model": "unexpected"}, {"model_reasoning_effort": None}):
+            get.side_effect = [self.files, self.pull]
+            run.return_value.stdout = json.dumps({**config, **wrong, "review": self.result})
+            with self.assertRaisesRegex(ValueError, "runner model"):
+                review(self.pull, self.output)
+            self.assertFalse(self.output.exists())
 
     @patch("codex_cli_review.github")
     @patch("codex_cli_review.subprocess.run")

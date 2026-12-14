@@ -4,7 +4,7 @@
 `bank-statement-data` — the Go service of «Понятные финансы» (B2C personal finance) that owns statement imports (OFX
 from T-Bank), accounts, operations and their source records, categories, regular payments and «не подписка» marks,
 and computes the personal metrics it sends to `analytics` (grpc-api.md 7.2). Made from `fin-assist/go-service-template`
-(FIN-190). Read by Claude Code (through `CLAUDE.md`) and by Codex. This file is the orientation map: read it and
+(FIN-190). This file is the orientation map: read it and
 `README.md` first, then open only what the task touches.
 
 [Go service documentation](../shared.md#go-service-documentation)
@@ -56,7 +56,6 @@ and computes the personal metrics it sends to `analytics` (grpc-api.md 7.2). Mad
 | CI, lint | `.github/workflows/ci.yml`, `.finassist-ci.json` (shared source and overrides) |
 | Service versions, release notes and repeatable GitHub Release | `CHANGELOG.md`, `docs/releasing.md`, `.github/workflows/release.yml`, `scripts/changelog.py` |
 | Dependency updates | `renovate.json` |
-| PR review by Claude | `.github/workflows/claude.yml` |
 
 FIN-193 wires weekly/startup operation-partitions maintenance in internal/worker/partitions and adapter/postgres/partitions.go; read docs/migrations.md for runtime role ownership/CREATE requirements and docs/server.md for the bounded missing-partition gauge.
 FIN-258 keeps only service routing/assembly adapters locally. Do not copy library internals back into the service
@@ -254,7 +253,7 @@ Also:
 
 CI (table in `README.md`): `go mod tidy` clean, `go vet`, `go test -race` with PostgreSQL 18 in Docker and three independent statements coverage gates,
 golangci-lint, image build, and on PRs the migration checks (existing files unchanged, squawk on new ones). Run
-`make test` (or `make cover`) and `make lint` before pushing.
+`make lint` before pushing.
 
 `make test` and CI also run the Python script tests and check CHANGELOG format. Service releases follow
 `docs/releasing.md`: prepare a dated version section in a reviewed PR, wait for post-merge CI, then the owner
@@ -273,10 +272,15 @@ profiles, execution evidence and native tool reports. Fork PRs cannot post comme
 honest baseline and the absent business API; configuring gates does not satisfy the unfinished service criteria.
 
 [Go service workflow](../shared.md#go-service-workflow)
+
+[Local tests and reviewers](../shared.md#local-tests-and-reviewers)
+
 [Go service review requests](../shared.md#go-service-review-requests)
 [Review follow-up](../shared.md#review-follow-up)
 
 ## Code Review Rules
+
+Apply the [shared review policy](../AGENTS.md) and all linked sections of this profile.
 
 [Review skill selection](../shared.md#review-skill-selection)
 
@@ -288,7 +292,7 @@ honest baseline and the absent business API; configuring gates does not satisfy 
 
 ### Existing mandatory review passes
 
-Read by `@claude` (through `CLAUDE.md`) and by the Codex integration, which looks for the `Code Review Rules` heading. Two areas get a
+Both reviewers apply `Code Review Rules`. Two areas get a
 dedicated pass on every PR: Security and Tests.
 
 ### General

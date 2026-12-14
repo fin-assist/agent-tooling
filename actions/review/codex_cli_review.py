@@ -42,7 +42,7 @@ SHA = re.compile(r"[a-f0-9]{40}")
 RULE_SOURCE = re.compile(r"<!-- GitHub repository ([1-9][0-9]*) at [0-9a-f]{40} -->\n")
 RULE_LINK = re.compile(r"(?m)^ {0,3}\[([^\]\n]+)\]\(\.\./shared\.md#([a-z0-9-]+)\)[ \t]*\n")
 LIST_ITEM = re.compile(r"^[ \t]*(?:[-+*]|[0-9]{1,9}[.)])(?:[ \t]+|$)")
-LOCAL_SECTION = "<!-- local-only -->\n"
+PROFILE_URL = "https://raw.githubusercontent.com/fin-assist/agent-tooling/main/rules/repositories"
 
 FINDING_PROPERTIES = {
     "path": {"type": "string"},
@@ -216,7 +216,15 @@ def review_context(pull):
     base_sha = pull["base"]["sha"]
     base = revision_texts(base_sha, [RULES_PATH, RELEASE_RULES_PATH])
     rules = base.get(RULES_PATH, "")
-    if not has_review_instructions(instruction_sections(rules)):
+    name = os.environ.get("GITHUB_REPOSITORY", "").partition("/")[2].lower()
+    if rules.strip() == f"[AGENTS.md · Code Review Rules]({PROFILE_URL}/{name}.md)":
+        # Never fetch a location from the caller. Resolve only the authenticated
+        # repository's profile in the same revision as the trusted workflow.
+        rules = repository_rules()
+        if rules is None:
+            raise ValueError("Missing linked repository profile.")
+        validated_sections(rules)
+    elif not has_review_instructions(instruction_sections(rules)):
         raise ValueError("The PR base has no readable Code Review Rules in AGENTS.md.")
     if release_rules := base.get(RELEASE_RULES_PATH):
         rules += f"\n\n# {RELEASE_RULES_PATH}\n{release_rules}"
@@ -264,9 +272,6 @@ def markdown_parts(text):
     lines = iter(text.replace("\r\n", "\n").replace("\r", "\n").splitlines(keepends=True))
     hidden = False
     for line in lines:
-        if not hidden and line == LOCAL_SECTION:
-            yield False, line
-            continue
         opening = None if hidden else re.match(r" {0,3}(`{3,}|~{3,})(.*)", line)
         if not opening or (opening[1][0] == "`" and "`" in opening[2]):
             if hidden or "<!--" in line:
@@ -349,10 +354,7 @@ def assemble_rules(page, shared):
         elif not example and "shared.md" in part:
             raise ValueError("Unresolved rule link")
         parts.append(part)
-    result = "".join(parts)
-    if sum(not code and line == LOCAL_SECTION for code, line in markdown_parts(result)) != 1:
-        raise ValueError("Missing or duplicate local section")
-    return result
+    return "".join(parts)
 
 
 def repository_rules():
@@ -360,8 +362,6 @@ def repository_rules():
     owner, _, name = repository().partition("/")
     if owner != ORGANIZATION or not re.fullmatch(r"[a-zA-Z0-9_.-]+", name) or name in {".", ".."}:
         raise ValueError("Invalid repository for central rules.")
-    if name.lower() == "agent-tooling":
-        return required_text("AGENTS.md")
 
     profiles = ROOT.resolve() / "rules/repositories"
     if profiles.resolve() != profiles or not profiles.is_dir():
@@ -402,7 +402,7 @@ def instruction_sections(text):
             headings = {depth: title for depth, title in headings.items() if depth < level}
             headings[level] = part.rstrip()
             blocks = []
-        elif not part.strip() or part == LOCAL_SECTION:
+        elif not part.strip():
             finish_paragraph()
         else:
             # Keep each list item with its continuation lines.
@@ -534,6 +534,15 @@ def result_evidence(pull, report, model):
     return json.dumps(evidence, ensure_ascii=False)
 
 
+def review_settings():
+    settings = json.loads(required_text("review.json"))
+    if (not isinstance(settings, dict) or set(settings) != {"model", "model_reasoning_effort"}
+            or not isinstance(settings["model"], str) or not MODEL_NAME.fullmatch(settings["model"])
+            or settings["model_reasoning_effort"] not in ("none", "minimal", "low", "medium", "high", "xhigh")):
+        raise ValueError("Invalid review.json settings.")
+    return settings
+
+
 def review(pull, output, focus=""):
     endpoint = f"pulls/{pull['number']}"
     files = github(f"{endpoint}/files", pages=True)
@@ -546,15 +555,19 @@ def review(pull, output, focus=""):
     print(f"Shared workflow {shared_sha()} base {pull['base']['sha']} head {pull['head']['sha']}", flush=True)
     # Resolve once so an upgrade cannot mix the interpreter and script of two versions.
     root = RUNNER.resolve()
+    settings = review_settings()
     process = subprocess.run(
         [root / "venv/bin/python", "-I", root / "runner.py"],
         input=json.dumps({"prompt": prompt, "schema": SCHEMA}), text=True,
-        env={key: os.environ[key] for key in ("HOME", "PATH", "TMPDIR", "LANG") if key in os.environ},
+        env={**{key: os.environ[key] for key in ("HOME", "PATH", "TMPDIR", "LANG") if key in os.environ},
+             "PLAINFIN_REVIEW_CONFIG": json.dumps(settings)},
         stdout=subprocess.PIPE, check=True,
     )
     response = json.loads(process.stdout)
     model = response["model"]
-    if not isinstance(model, str) or not MODEL_NAME.fullmatch(model):
+    if (not isinstance(model, str) or not MODEL_NAME.fullmatch(model)
+            or model != settings["model"]
+            or response.get("model_reasoning_effort") != settings["model_reasoning_effort"]):
         raise ValueError("Invalid runner model.")
     print(f"Codex CLI via ChatGPT: {model}. Focus supplied: {bool(focus)}.", flush=True)
     output.write_text(result_evidence(pull, response["review"], model), encoding="utf-8")
