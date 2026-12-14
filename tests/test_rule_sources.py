@@ -8,7 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "actions/review"))
 from codex_cli_review import (
-    LOCAL_SECTION, RULE_SOURCE, assemble_rules, rule_links, rule_sections, validated_sections,
+    RULE_SOURCE, assemble_rules, rule_links, rule_sections, validated_sections,
 )
 
 RULES = ROOT / "rules"
@@ -43,7 +43,8 @@ class TestRuleSources(unittest.TestCase):
                 result = active_headings(assemble_rules(text[source.end():], self.shared))
                 self.assertEqual(result.count("## Code Review Rules"), 1)
                 links = rule_links(text)
-                if links:
+                self.assertIn("local-tests-and-reviewers", links)
+                if set(links) - {"local-tests-and-reviewers"}:
                     standard_profiles += 1
                     self.assertIn("review-skill-selection", links)
                     self.assertIn("mandatory-review-safeguards", links)
@@ -53,6 +54,24 @@ class TestRuleSources(unittest.TestCase):
         # in a profile must not silently turn it into a standalone document.
         self.assertGreaterEqual(standard_profiles, 19)
         self.assertEqual(len(ids), len(set(ids)))
+
+    def test_one_edit_reaches_all_profiles(self):
+        key = "local-tests-and-reviewers"
+        current = self.shared[key]
+        policy = " ".join(current.split())
+        self.assertIn("two separate new PR comments", policy)
+        self.assertIn("Start the first with `@codex review` and the second with `@openai-review`", policy)
+        self.assertIn("only the tests that the changes could affect", policy)
+        self.assertIn("CI checks and coverage thresholds unchanged", policy)
+        edited = {**self.shared, key: current + "New shared rule\n"}
+        for name, page in self.pages.items():
+            with self.subTest(repository=name):
+                before = assemble_rules(page, self.shared)
+                self.assertNotIn("@claude", before)
+                self.assertNotIn("<!-- local-only -->", before)
+                after = assemble_rules(page, edited)
+                self.assertEqual(after.count("New shared rule"), 1)
+                self.assertEqual(after.replace("New shared rule\n", ""), before)
 
     def test_shared_sections(self):
         usage = {key: set() for key in self.shared}
@@ -89,17 +108,17 @@ class TestRuleSources(unittest.TestCase):
         self.assertEqual(rule_links(example), [])
         self.assertEqual(rule_links(example + link), ["one"])
         shared = rule_sections("# One\n\n" + example + "\nCheck.\n")
-        self.assertEqual(assemble_rules(link + LOCAL_SECTION, shared), example + "\nCheck.\n" + LOCAL_SECTION)
+        self.assertEqual(assemble_rules(link, shared), example + "\nCheck.\n")
 
     def test_inventory_ignores_review_headings_in_examples(self):
         example = "```md\n## Code Review Rules\n```\n"
-        page = "## Code Review Rules\n\nVerify rollback.\n\n" + example + LOCAL_SECTION
+        page = "## Code Review Rules\n\nVerify rollback.\n\n" + example
         self.assertEqual(active_headings(assemble_rules(page, {})).count("## Code Review Rules"), 1)
         with self.assertRaisesRegex(ValueError, "Code Review Rules"):
-            active_headings(assemble_rules(example + LOCAL_SECTION, {}))
+            active_headings(assemble_rules(example, {}))
 
     def test_inventory_rejects_an_example_without_active_review_rules(self):
-        page = "## Code Review Rules\n\n### Security\n\n```\nCheck access.\n```\n" + LOCAL_SECTION
+        page = "## Code Review Rules\n\n### Security\n\n```\nCheck access.\n```\n"
         with self.assertRaisesRegex(ValueError, "Code Review Rules"):
             active_headings(assemble_rules(page, {}))
 
@@ -107,7 +126,7 @@ class TestRuleSources(unittest.TestCase):
         for body in ("- <!-- Pending -->", "1. <!-- Pending -->", "  * <!-- Draft -->",
                      "<!-- Pending -->", "<!-- Draft\n\nCheck access.\n-->", "<!-- A --> <!-- B -->"):
             with self.subTest(body=body):
-                page = "## Code Review Rules\n\n" + body + "\n" + LOCAL_SECTION
+                page = "## Code Review Rules\n\n" + body + "\n"
                 with self.assertRaisesRegex(ValueError, "Code Review Rules"):
                     active_headings(assemble_rules(page, {}))
                 page += "Check access. <!-- Added recently -->\n"
@@ -118,6 +137,6 @@ class TestRuleSources(unittest.TestCase):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 rule_sections(text)
         for link in ("[A](../shared.md#missing)\n", "[B](../shared.md#a)\n",
-                     "[A](../../shared.md#a)\n", LOCAL_SECTION):
+                     "[A](../../shared.md#a)\n", "[A](../shared.md#a)\n[A](../shared.md#a)\n"):
             with self.subTest(link=link), self.assertRaises(ValueError):
-                assemble_rules(link + LOCAL_SECTION, {"a": "Rule\n"})
+                assemble_rules(link, {"a": "Rule\n"})

@@ -31,7 +31,7 @@ The owner's latest decision and contracts take precedence over copied template a
 - Dockerfile, compose.yaml, deploy/systemd/bank-bff.service: packaging and stand example.
 - Makefile, .github/workflows/ci.yml, .github/workflows/qase90.yml, .finassist-ci.json: relay checks and shared lint profile.
 - .github/workflows/codex-cli-review.yml:
-  Owner-invoked @openai-review with optional focus. One workflow runs read-only review on the
+  Shared review with optional owner focus. One workflow runs read-only review on the
   restricted macOS runner and publishes inline findings from a separate GitHub-hosted job.
 - docs/codex-cli-review.md: operating instructions. The shared workflow, request and
   publication checks and their tests live in fin-assist/agent-tooling.
@@ -87,8 +87,6 @@ FIN-431/FIN-432: an assistant chart point without bounds retains its value/range
 - Bind both listeners before readiness and, with a public API, require fresh user verification keys. On bind failure release the other listener. Drain on SIGTERM,
   bound shutdown and close active connections after timeout. Readiness drops before shutdown.
 - CI untrusted input never becomes shell code; fork PRs have no comment write permissions.
-  Claude first resolves the live PR in a read-only job without checkout/secrets; only an open
-  same-repository head/base enables the write job. Standalone issues and API errors fail closed.
 
 ## Writing Go code
 
@@ -137,30 +135,31 @@ PostgreSQL18 for integration/API tests and must not turn missing dependencies in
 
 ## Workflow
 
+[Local tests and reviewers](../shared.md#local-tests-and-reviewers)
+
 Branch from fetched main, PR to main. Titles/descriptions are Russian and reference the FIN issue.
-Run make test, make lint and independent make cover gates with a process timeout. Toolchain comes
+Run make lint and the affected tests with a process timeout. CI enforces independent coverage gates. Toolchain comes
 from go.mod; GOTOOLCHAIN=auto downloads it. Python workflow tests require Node.js20+ in PATH.
 No UI test execution is authorized.
-Before review, make separate Security and Tests passes. Request in Russian:
+Before review, make separate Security and Tests passes. Use this scope for both requests:
 
-@codex @claude проведите ревью этого PR по Code Review Rules в AGENTS.md, включая Security и Tests.
-  Перед содержательной проверкой выберите минимальный набор навыков из docs/review-skills/README.md,
-  прочитайте выбранные файлы SKILL.md из текущего коммита PR и примените подходящие к изменению проверки. В сводке укажите названия
+Проведите ревью этого PR по Code Review Rules в AGENTS.md, включая Security и Tests.
+  Для GitHub Codex перед содержательной проверкой выберите минимальный набор навыков из https://github.com/fin-assist/agent-tooling/blob/main/skills/repositories.md,
+  прочитайте выбранные файлы SKILL.md из той же ревизии agent-tooling и примените подходящие к изменению проверки. В сводке укажите названия
   применённых навыков, если применяли их; отсутствие навыка не отменяет обязательных проходов.
 Замечания — на русском, inline на изменённых строках. Особое внимание: <риски изменения>.
 Не придирайтесь к стилю и выбору имён. Замечания к формулировкам в документации
 и комментариях оставляйте, только если они неверно или неоднозначно описывают
 поведение системы.
 
-Request Claude only when its workflow already exists on main; otherwise request only Codex.
-
-<!-- local-only -->
 
 Review the current SHA, fix verified findings, reply/resolve threads and request review again.
 Never merge without the owner's explicit command. Do not change protections or suppress red checks.
 Tags are created only by the owner; release publication, image publication and deployment are separate.
 
 ## Code Review Rules
+
+Apply the [shared review policy](../AGENTS.md) and all linked sections of this profile.
 
 Skip style nits and personal naming preferences. Comment on wording in docs
 and code comments only when it misrepresents behavior or makes it ambiguous.

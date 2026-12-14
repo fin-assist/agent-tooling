@@ -24,7 +24,6 @@ It is based on go-library-template. Read README.md before changing the public AP
 | Versions, compatibility, releases, Renovate | `docs/releasing.md`, `CHANGELOG.md`, `.github/workflows/release.yml`, `renovate.json` |
 | Independent statements coverage guards and changelog checks | `scripts/` |
 | CI, lint | `.github/workflows/ci.yml`, `.github/workflows/private-ci-inputs.yml`, `.finassist-ci.json` (shared source and overrides), `Makefile` |
-| PR review by Claude | `.github/workflows/claude.yml` |
 
 ### Stack
 
@@ -150,10 +149,9 @@ See `docs/releasing.md` and `scripts/test_api_check.py`; keep required api and r
 
 CI (table in `README.md`): `go mod tidy` clean, `go vet`, `go test -race` with PostgreSQL 18 in Docker and coverage
 of three independent suites, script tests and the `CHANGELOG.md` format, golangci-lint, `gorelease` against the latest tag, and
-on PRs the migration checks (existing files unchanged, squawk on new ones). Run `make test` (or `make cover`),
-`make lint` and `make api` before pushing.
+on PRs the migration checks (existing files unchanged, squawk on new ones). Run `make lint` and `make api` before pushing.
 
-Workflows: every `actions/checkout` except `release.yml` and `claude.yml` sets `persist-credentials: false`, and a
+Workflows: every `actions/checkout` except `release.yml` sets `persist-credentials: false`, and a
 `run:` script reads branch names and event fields from `env:`, never from `${{ … }}` in its text (FIN-301,
 `scripts/test_workflow_hardening.py`, which checks the values decoded by PyYAML in `*.yml` and `*.yaml`).
 
@@ -181,8 +179,7 @@ percentages. Each make check-... invokes the pinned external analyzer. CI=true m
 PostgreSQL dependency an error; ordinary packages with no tests may have package skip events.
 The existing required job go checks all six collector/threshold outcomes and fails closed.
 Artifacts contain profiles, execution JSONL, native breakdowns/reports and a run summary; fork
-PRs use read-only permissions and never write coverage comments. Run make test, make lint and
-make api with process timeouts; no UI tests or version tags are part of this change.
+PRs use read-only permissions and never write coverage comments. Run make lint and make api with process timeouts; no UI tests or version tags are part of this change.
 
 A scaffold with no executable public implementation or a deficit is an unmet criterion, not a
 passing empty library. Current measurements and remaining gaps belong in the PR and docs/testing.md.
@@ -191,10 +188,15 @@ A similarly named package or a nested package is not excluded. No executable pro
 means the existing profile guard fails; an empty scaffold never passes as 100%.
 
 [Go library workflow](../shared.md#go-library-workflow)
+
+[Local tests and reviewers](../shared.md#local-tests-and-reviewers)
+
 [Go library review requests](../shared.md#go-library-review-requests)
 [Review follow-up](../shared.md#review-follow-up)
 
 ## Code Review Rules
+
+Apply the [shared review policy](../AGENTS.md) and all linked sections of this profile.
 
 [Review skill selection](../shared.md#review-skill-selection)
 
@@ -204,7 +206,7 @@ means the existing profile guard fails; an empty scaffold never passes as 100%.
 
 ### Existing mandatory review passes
 
-Read by `@claude` (through `CLAUDE.md`) and by the Codex integration, which looks for the `Code Review Rules` heading. Three areas get a
+Both reviewers apply `Code Review Rules`. Three areas get a
 dedicated pass on every PR: Security, Tests and Compatibility. A flaw here is copied into every service that
 updates the library.
 
@@ -219,7 +221,7 @@ updates the library.
 - Post each finding as an inline comment on the changed line. The summary lists what was checked, with a
   «Безопасность», a «Тесты» and a «Совместимость» part; «not affected» is a valid answer, with one line why.
 - Check that the PR references its YouTrack issue, adds its `CHANGELOG.md` line (including docs/test/CI-only PRs),
-  and updates `README.md` («Внедрение»), this file and `docs/` when it changes what they describe.
+  and updates `README.md` («Внедрение») and `docs/` when it changes what they describe.
 
 [Go library review criteria](../shared.md#go-library-review-criteria)
 

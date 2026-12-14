@@ -2,7 +2,7 @@
 # Instructions for code agents
 
 A Go service of «Понятные финансы» (B2C personal finance: OFX statement import from T-Bank, operations, analytics, LLM
-assistant), made from `fin-assist/go-service-template`. Read by Claude Code (through `CLAUDE.md`) and by Codex. This
+assistant), made from `fin-assist/go-service-template`. This
 file is the orientation map: read it and `README.md` first, then open only what the task touches.
 
 [Go service documentation](../shared.md#go-service-documentation)
@@ -54,7 +54,6 @@ file is the orientation map: read it and `README.md` first, then open only what 
 | CI, lint | `.github/workflows/ci.yml`, `.finassist-ci.json` (shared source and overrides) |
 | Service versions, release notes and repeatable GitHub Release | `CHANGELOG.md`, `docs/releasing.md`, `.github/workflows/release.yml`, `scripts/changelog.py` |
 | Dependency updates | `renovate.json` |
-| PR review by Claude | `.github/workflows/claude.yml` |
 
 FIN-246 keeps only service routing/assembly adapters locally. Do not copy library internals back into the service
 or add dummy RPCs, SQL or jobs. Preserve fail-closed verify identity and the explicit NoTombstones replacement
@@ -245,7 +244,7 @@ Also:
 
 CI (table in `README.md`): `go mod tidy` clean, `go vet`, `go test -race` with PostgreSQL 18 in Docker and three independent total80 statements gates,
 golangci-lint, image build, and on PRs the migration checks (existing files unchanged, squawk on new ones). Run
-`make test` (or `make cover`) and `make lint` before pushing.
+`make lint` before pushing.
 
 `make test` and CI also run the Python script tests and check CHANGELOG format. Service releases follow
 `docs/releasing.md`: prepare a dated version section in a reviewed PR, wait for post-merge CI, then the owner
@@ -265,10 +264,15 @@ and breakdowns. No PR write permission is needed; fork PRs fail closed before pr
 common/tests/test_quality.py and run in source CI. Local Python tests check consumer wiring (Python 3.11+).
 
 [Go service workflow](../shared.md#go-service-workflow)
+
+[Local tests and reviewers](../shared.md#local-tests-and-reviewers)
+
 [Go service review requests](../shared.md#go-service-review-requests)
 [Review follow-up](../shared.md#review-follow-up)
 
 ## Code Review Rules
+
+Apply the [shared review policy](../AGENTS.md) and all linked sections of this profile.
 
 [Review skill selection](../shared.md#review-skill-selection)
 
@@ -280,7 +284,7 @@ common/tests/test_quality.py and run in source CI. Local Python tests check cons
 
 ### Existing mandatory review passes
 
-Read by `@claude` (through `CLAUDE.md`) and by the Codex integration, which looks for the `Code Review Rules` heading. Two areas get a
+Both reviewers apply `Code Review Rules`. Two areas get a
 dedicated pass on every PR: Security and Tests.
 
 ### General
@@ -293,7 +297,7 @@ dedicated pass on every PR: Security and Tests.
   unbounded load), not a guess.
 - Post each finding as an inline comment on the changed line. The summary lists what was checked, with a
   «Безопасность» part and a «Тесты» part; «not affected» is a valid answer, with one line why.
-- Check that the PR references its YouTrack issue and updates `README.md`, this file and `docs/` when it changes
+- Check that the PR references its YouTrack issue and updates `README.md` and `docs/` when it changes
   what they describe.
 
 ### Security

@@ -5,6 +5,8 @@ This repository owns reusable Go CI, lint profiles and their regression tests. I
 
 ## Workflow
 
+[Local tests and reviewers](../shared.md#local-tests-and-reviewers)
+
 - Work on a tooling branch from main; PRs target main and reference their FIN issue.
 - Commit messages and code/comments are English; PR title/body and review findings are Russian.
 - Read README and docs/shared-go-ci.md before changing policy.
@@ -20,20 +22,19 @@ This repository owns reusable Go CI, lint profiles and their regression tests. I
   artifact selection, SSH and the report. Keep the stage dispatch credential in the main-only
   `stage-request` Environment, separate from production.
 - Ordinary source PRs require owner authorization to merge. Do not change protections or secrets.
-- Request both reviewers with an intentional comment beginning `@codex @claude`; include Security and Tests. After a pushed fix, reply/resolve findings and request both immediately without waiting for CI.
-<!-- local-only -->
+- Include Security and Tests in both requests. After a pushed fix, reply/resolve findings and request both immediately without waiting for CI.
 - FIN-456 owns one shared Renovate controller/regression suite in `common/renovate/`; `.github/renovate-policy.json`,
-  `renovate-base.json` remain caller data. See `docs/shared-renovate.md` and `docs/renovate-policy.md`. Run `make policy-test` with a process timeout for changes.
+  `renovate-base.json` remain caller data. See `docs/shared-renovate.md` and `docs/renovate-policy.md`. Run affected policy tests with a process timeout.
   `shared-source` remains required alongside both policy checks. Go compiler/toolchain updates, including
   mixed PRs and `uses-with` Go versions, are manual. Bootstrap, protections and activation are separate
   owner operations; disabled controller code must not read credentials, files or GitHub APIs.
 
-Review request template:
+Review scope for both commands (repository skill selection applies to GitHub Codex only):
 
 ```text
-@codex @claude проведите ревью по Code Review Rules в AGENTS.md, включая Security, Tests, Compatibility и другие обязательные проходы.
-  Перед содержательной проверкой выберите минимальный набор навыков из docs/review-skills/README.md.
-  Прочитайте выбранные файлы SKILL.md из текущего коммита PR и примените подходящие к изменению проверки.
+Проведите ревью по Code Review Rules в AGENTS.md, включая Security, Tests, Compatibility и другие обязательные проходы.
+  Для GitHub Codex перед содержательной проверкой выберите минимальный набор навыков из https://github.com/fin-assist/agent-tooling/blob/main/skills/repositories.md.
+  Для GitHub Codex прочитайте выбранные SKILL.md из той же ревизии agent-tooling. Для OpenAI Review используйте навыки на Mac.
   В сводке укажите названия применённых навыков, если применяли их; отсутствие навыка не отменяет обязательных проходов.
 Замечания — на русском, inline на изменённых строках.
 Не придирайтесь к стилю и выбору имён. Замечания к формулировкам в документации
@@ -42,6 +43,8 @@ Review request template:
 ```
 
 ## Code Review Rules
+
+Apply the [shared review policy](../AGENTS.md) and all linked sections of this profile.
 
 Skip style nits and personal naming preferences. Comment on wording in docs
 and code comments only when it misrepresents behavior or makes it ambiguous.

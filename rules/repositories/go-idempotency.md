@@ -3,8 +3,7 @@
 
 The `idempotency` Go library of «Понятные финансы» (B2C personal finance: OFX statement import from T-Bank,
 operations, analytics, LLM assistant), FIN-78, made from `fin-assist/go-library-template`. The Go services
-(made from `fin-assist/go-service-template`) import it at a tagged version. Read by Claude Code (through
-`CLAUDE.md`) and by Codex. This file is the orientation map: read it and `README.md` first, then open only what
+(made from `fin-assist/go-service-template`) import it at a tagged version. This file is the orientation map: read it and `README.md` first, then open only what
 the task touches.
 
 [Go library conventions](../shared.md#go-library-conventions)
@@ -23,7 +22,6 @@ the task touches.
 | Versions, compatibility, releases, Renovate | `docs/releasing.md`, `CHANGELOG.md`, `.github/workflows/release.yml`, `renovate.json` |
 | Native statements coverage, suite guards, changelog checks | `scripts/` |
 | CI, lint | `.github/workflows/ci.yml`, `.github/workflows/private-ci-inputs.yml`, `.finassist-ci.json` (shared source and overrides), `Makefile` |
-| PR review by Claude | `.github/workflows/claude.yml` |
 
 ### Stack
 
@@ -166,10 +164,9 @@ exist even if absent locally, never treated as an unpublished candidate.
 See `docs/releasing.md` and `scripts/test_api_check.py`; keep required api and read-only rights.
 
 CI (table in `README.md`): `go mod tidy` clean, `go vet`, `go test -race` with PostgreSQL 18 in Docker and three independent statements coverage gates, script tests and the `CHANGELOG.md` format, golangci-lint, `gorelease` against the latest tag, and
-on PRs the migration checks (existing files unchanged, squawk on new ones). Run `make test` (or `make cover`),
-`make lint` and `make api` before pushing.
+on PRs the migration checks (existing files unchanged, squawk on new ones). Run `make lint` and `make api` before pushing.
 
-Workflows: every `actions/checkout` except `release.yml` and `claude.yml` sets `persist-credentials: false`, and a
+Workflows: every `actions/checkout` except `release.yml` sets `persist-credentials: false`, and a
 `run:` script reads branch names and event fields from `env:`, never from `${{ … }}` in its text (FIN-301,
 `scripts/test_workflow_hardening.py`, which checks the values decoded by PyYAML in `*.yml` and `*.yaml`).
 
@@ -196,39 +193,15 @@ Workflows: every `actions/checkout` except `release.yml` and `claude.yml` sets `
   main ancestry, and uses the publisher from main. It never creates or changes tags; see docs/releasing.md.
   `scripts/validate-release.sh` is saved from main too; `test_validate_release.py` verifies actual tag ancestry
   in temporary Git repositories, including a side-branch tag when dispatch GITHUB_SHA points to main.
-- After the PR is open and all planned changes are pushed, request a review with one PR comment in Russian addressed
-  to both reviewers; it starts with `@codex @claude`:
 
-  ```
-  @codex @claude проведите ревью этого PR по Code Review Rules в AGENTS.md, включая разделы Security, Tests и
-  Compatibility. Замечания — на русском, inline на изменённых строках. Не придирайтесь к формулировкам документации и
-  комментариев: замечание по тексту только если он искажает поведение кода. Особое внимание: <что именно и почему>.
-  Перед содержательной проверкой выберите минимальный набор навыков из docs/review-skills/README.md,
-  прочитайте выбранные файлы SKILL.md из текущего коммита PR и примените подходящие к изменению проверки. В сводке укажите названия
-  применённых навыков, если применяли их; отсутствие навыка не отменяет обязательных проходов.
-  ```
+[Local tests and reviewers](../shared.md#local-tests-and-reviewers)
 
-  - `@claude` — `.github/workflows/claude.yml` (runs from the default branch), Claude Opus 5.5
-    (`claude-opus-5-5`, `--effort high`; FIN-204). Needs the Claude GitHub App and the `CLAUDE_CODE_OAUTH_TOKEN` secret.
-  - `@codex` — the Codex GitHub integration under the owner's ChatGPT subscription. Its model is chosen by OpenAI
-    and cannot be pinned from here; a pinned model would need the OpenAI API with per-token billing, which was
-    declined (FIN-103).
-<!-- local-only -->
-  - Claude is requested only once `.github/workflows/claude.yml` is on `main`: comment-triggered workflows run
-    from the default branch. Codex review is independent and is requested when its integration is available.
-  - Replies in threads and other comments never mention `@codex` or `@claude`: any mention with text starts them
-    again.
-- Waiting for the review: react to the PR's GitHub events when the session receives them; otherwise check 3 minutes
-  after the request, then every 2 minutes. A reviewer has answered when it posted its review or summary for the
-  latest commit; for Codex (`chatgpt-codex-connector[bot]`) «Didn't find any major issues» or a 👍 without a comment
-  also counts only for the current commit/latest request. If Codex has no result after 5 minutes, request it again
-  on the current SHA and repeat every 5 minutes until a result, explicit integration error or owner stop. Running
-  and the eyes reaction do not count; no 15-minute cutoff applies to Codex. Other reviewers have a 15-minute cutoff.
-  Follow the owner's current choice of reviewers. The cycle ends when requested reviewers answered and no thread is open.
-- Address findings in follow-up commits on the same branch, reply in the thread and resolve it, then request a
-  review again. Agents never merge a PR; the owner does.
+[Go library review requests](../shared.md#go-library-review-requests)
+[Review follow-up](../shared.md#review-follow-up)
 
 ## Code Review Rules
+
+Apply the [shared review policy](../AGENTS.md) and all linked sections of this profile.
 
 [Review skill selection](../shared.md#review-skill-selection)
 
@@ -240,7 +213,7 @@ Workflows: every `actions/checkout` except `release.yml` and `claude.yml` sets `
 
 ### Existing mandatory review passes
 
-Read by `@claude` (through `CLAUDE.md`) and by the Codex integration, which looks for the `Code Review Rules` heading. Three areas get a
+Both reviewers apply `Code Review Rules`. Three areas get a
 dedicated pass on every PR: Security, Tests and Compatibility. A flaw here is copied into every service that
 updates the library.
 
@@ -258,7 +231,7 @@ updates the library.
   (except bot-only dependency PRs of Renovate, FIN-211). A release PR checks the whole `git diff <last tag> -- go.mod`:
   every raised `go` directive or major of a shared dependency has a «Несовместимо» line, from its PR or added by the
   release PR; undescribed Renovate changes (`git log -p <last tag>..HEAD -- go.mod`) go under «Изменено». Also check
-  that the PR updates `README.md` («Внедрение»), this file and `docs/` when it changes what they describe.
+  that the PR updates `README.md` («Внедрение») and `docs/` when it changes what they describe.
 
 [Go library review criteria](../shared.md#go-library-review-criteria)
 

@@ -4,7 +4,7 @@
 `go-http-outcome` classifies external HTTP failures for «Понятные финансы» ([FIN-576](https://finassist.youtrack.cloud/issue/FIN-576)).
 Initial classifier consumers are the Zvonok adapter in `user` and the AI Studio adapter in `assistant`.
 Both import a tagged release. The root classifier uses Go’s standard library. The optional httpmetric package (FIN-623) uses Prometheus client_golang for outgoing REST/SSE metrics. There is no database or migration.
-This file is read by Claude Code (through `CLAUDE.md`) and Codex. Start with this file and `README.md`.
+Start with this file and `README.md`.
 
 The dashboard contract in `go-service-template` PR #97 fixes the cross-service metric names `finassist_http_*` and `finassist_sse_*` (FIN-623). These collectors use the cross-service prefixes as an exception to the library-specific prefix rule.
 
@@ -21,7 +21,6 @@ The dashboard contract in `go-service-template` PR #97 fixes the cross-service m
 | Versions, compatibility, releases, Renovate | `docs/releasing.md`, `CHANGELOG.md`, `.github/workflows/release.yml`, `renovate.json` |
 | Independent statements coverage guards and changelog checks | `scripts/` |
 | CI, lint | `.github/workflows/ci.yml`, `.github/workflows/private-ci-inputs.yml`, `.finassist-ci.json` (shared source and overrides), `Makefile` |
-| PR review by Claude | `.github/workflows/claude.yml` |
 
 ### Stack
 
@@ -179,10 +178,9 @@ See `docs/releasing.md` and `scripts/test_api_check.py`; keep required api and r
 
 CI (table in `README.md`): `go mod tidy` clean, `go vet`, `go test -race` and coverage
 of three independent suites, script tests and the `CHANGELOG.md` format, golangci-lint, `gorelease` against the latest tag, and
-on PRs the migration checks (existing files unchanged, squawk on new ones). Run `make test` (or `make cover`),
-`make lint` and `make api` before pushing.
+on PRs the migration checks (existing files unchanged, squawk on new ones). Run `make lint` and `make api` before pushing.
 
-Workflows: every `actions/checkout` except `release.yml` and `claude.yml` sets `persist-credentials: false`, and a
+Workflows: every `actions/checkout` except `release.yml` sets `persist-credentials: false`, and a
 `run:` script reads branch names and event fields from `env:`, never from `${{ … }}` in its text (FIN-301,
 `scripts/test_workflow_hardening.py`, which checks the values decoded by PyYAML in `*.yml` and `*.yaml`).
 
@@ -210,8 +208,7 @@ percentages. Each make check-... invokes the pinned external analyzer when state
 PostgreSQL dependency an error; ordinary packages with no tests may have package skip events.
 The existing required job go checks all six collector/threshold outcomes and fails closed.
 Artifacts contain profiles, execution JSONL, native breakdowns/reports and a run summary; fork
-PRs use read-only permissions and never write coverage comments. Run make test, make lint and
-make api with process timeouts; no UI tests or version tags are part of this change.
+PRs use read-only permissions and never write coverage comments. Run make lint and make api with process timeouts; no UI tests or version tags are part of this change.
 
 Only the exact internal/pgtest package is excluded from all three instrumentation lists.
 A similarly named package or a nested package is not excluded. No executable production statements
@@ -230,10 +227,15 @@ remain mandatory. Other libraries and go-service-template keep strict gates; no 
 is added to the template, and N/A is never reported as 100% coverage.
 
 [Go library workflow](../shared.md#go-library-workflow)
+
+[Local tests and reviewers](../shared.md#local-tests-and-reviewers)
+
 [Go library review requests](../shared.md#go-library-review-requests)
 [Review follow-up](../shared.md#review-follow-up)
 
 ## Code Review Rules
+
+Apply the [shared review policy](../AGENTS.md) and all linked sections of this profile.
 
 [Review skill selection](../shared.md#review-skill-selection)
 
@@ -243,7 +245,7 @@ is added to the template, and N/A is never reported as 100% coverage.
 
 ### Existing mandatory review passes
 
-Read by `@claude` (through `CLAUDE.md`) and by the Codex integration, which looks for the `Code Review Rules` heading. Three areas get a
+Both reviewers apply `Code Review Rules`. Three areas get a
 dedicated pass on every PR: Security, Tests and Compatibility. A flaw here is copied into every service that
 updates the library.
 
@@ -261,7 +263,7 @@ updates the library.
   (except bot-only dependency PRs of Renovate, FIN-211). A release PR checks the whole `git diff <last tag> -- go.mod`:
   every raised `go` directive or major of a shared dependency has a «Несовместимо» line, from its PR or added by the
   release PR; undescribed Renovate changes (`git log -p <last tag>..HEAD -- go.mod`) go under «Изменено». Also check
-  that the PR updates `README.md` («Внедрение»), this file and `docs/` when it changes what they describe.
+  that the PR updates `README.md` («Внедрение») and `docs/` when it changes what they describe.
 
 [Go library review criteria](../shared.md#go-library-review-criteria)
 

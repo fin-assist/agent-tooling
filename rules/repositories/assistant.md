@@ -9,7 +9,7 @@ FinancialData accepts it without synthesizing IDs while retaining primitive/stat
 The `assistant` service of «Понятные финансы» (B2C personal finance: OFX statement import from T-Bank, operations,
 analytics, LLM assistant): questions to Alice AI with function calling, the answer stream, dialogue history, the daily
 question limit and the user's time zone (contracts: `docs/api.md` section 7, `docs/grpc-api.md` 7.4). Made from
-`fin-assist/go-service-template`. Read by Claude Code (through `CLAUDE.md`) and by Codex. This file is the
+`fin-assist/go-service-template`. This file is the
 orientation map: read it and `README.md` first, then open only what the task touches.
 
 [Go service documentation](../shared.md#go-service-documentation)
@@ -71,7 +71,6 @@ orientation map: read it and `README.md` first, then open only what the task tou
 | CI, lint | `.github/workflows/ci.yml`, `.finassist-ci.json` (shared source and overrides) |
 | Service versions, release notes and repeatable GitHub Release | `CHANGELOG.md`, `docs/releasing.md`, `.github/workflows/release.yml`, `scripts/changelog.py` |
 | Dependency updates | `renovate.json` |
-| PR review by Claude | `.github/workflows/claude.yml` |
 
 Shared infrastructure (FIN-256): go-grpc v0.3.0, go-worker v0.1.2, go-migrate v0.2.1, go-postgres v0.7.0, go-idempotency v0.6.1 and go-http-outcome v0.3.0 are tagged dependencies (FIN-347). One shared reqctx is used by handlers, logging, clients and read routing; business adapters and migration-source order remain service-owned. The operational registry exports unary/streaming gRPC, named SQL and physical PostgreSQL pools, and outgoing AI Studio SSE metrics. The public go-migrate/migratetest harness owns database isolation and up/down/up checks; internal/testdb only selects the test server.
 
@@ -241,8 +240,7 @@ Also:
 CI (table in `README.md`): `go mod tidy` clean, `go vet`, three independent `go test -race -count=1` suites with
 PostgreSQL 18 and statements thresholds, Python script tests, golangci-lint, image build and migration checks.
 The source CI delegates same-repository PR execution and main pushes to the private infra broker.
-The existing `go` job is the required aggregate: all collection and threshold steps must succeed. Run `make test`,
-`make cover` and `make lint` before pushing. Tests use a process timeout; the collection commands use `-timeout=8m`.
+The existing `go` job is the required aggregate: all collection and threshold steps must succeed. Run `make lint` before pushing. Tests use a process timeout; the collection commands use `-timeout=8m`.
 
 `make test` and CI also run the Python script tests and check CHANGELOG format. Service releases follow
 `docs/releasing.md`: prepare a dated version section in a reviewed PR, wait for post-merge CI, then the owner
@@ -279,34 +277,31 @@ all three thresholds. `make cover-combined` asks the tool to merge the existing 
 `fin-assist/infra` run, including on a threshold failure. Follow **Private CI** in the relay summary.
 
 [Go service workflow](../shared.md#go-service-workflow)
-- After the PR is open and all planned changes are pushed, request a review with one PR comment in Russian addressed
-  to both reviewers; it starts with `@codex @claude`:
+
+[Local tests and reviewers](../shared.md#local-tests-and-reviewers)
+
+- Append the following review scope to each command. The catalog instructions apply to GitHub Codex only.
 
   ```
-  @codex @claude проведите ревью этого PR по Code Review Rules в AGENTS.md, включая разделы Security и Tests.
+  Проведите ревью этого PR по Code Review Rules в AGENTS.md, включая разделы Security и Tests.
   Замечания — на русском, inline на изменённых строках. Не придирайтесь к формулировкам документации и комментариев:
   замечание по тексту только если он искажает поведение кода. Особое внимание: <что именно и почему>.
   Проверьте, что каждую новую или ужесточённую проверку ответа LLM прямо требует задача.
   Если задача или её вложения задают точный текст промпта, проверьте его дословное сохранение с учётом
   явно разрешённых правок.
-  Перед содержательной проверкой выберите минимальный набор навыков из docs/review-skills/README.md,
-  прочитайте выбранные файлы SKILL.md из текущего коммита PR и примените подходящие к изменению проверки. В сводке укажите названия
+  Для GitHub Codex перед содержательной проверкой выберите минимальный набор навыков из https://github.com/fin-assist/agent-tooling/blob/main/skills/repositories.md,
+  прочитайте выбранные файлы SKILL.md из той же ревизии agent-tooling и примените подходящие к изменению проверки. В сводке укажите названия
   применённых навыков, если применяли их; отсутствие навыка не отменяет обязательных проходов.
   ```
 
-  - `@claude` — `.github/workflows/claude.yml` (runs from the default branch), Claude Opus 5.5
-    (`claude-opus-5-5`, `--effort high`; FIN-212). Needs the Claude GitHub App and the `CLAUDE_CODE_OAUTH_TOKEN` secret.
   - `@codex` — the Codex GitHub integration under the owner's ChatGPT subscription. Its model is chosen by OpenAI
     and cannot be pinned from here; a pinned model would need the OpenAI API with per-token billing, which was
     declined (FIN-103).
-<!-- local-only -->
-  - Request Claude review only once `.github/workflows/claude.yml` is on `main`: its comment-triggered workflow
-    runs from the default branch. Request Codex independently when its GitHub integration is available.
-  - Replies in threads and other comments never mention `@codex` or `@claude`: any mention with text starts them
-    again.
 [Review follow-up](../shared.md#review-follow-up)
 
 ## Code Review Rules
+
+Apply the [shared review policy](../AGENTS.md) and all linked sections of this profile.
 
 [Review skill selection](../shared.md#review-skill-selection)
 
@@ -318,7 +313,7 @@ all three thresholds. `make cover-combined` asks the tool to merge the existing 
 
 ### Existing mandatory review passes
 
-Read by `@claude` (through `CLAUDE.md`) and by the Codex integration, which looks for the `Code Review Rules` heading. Two areas get a
+Both reviewers apply `Code Review Rules`. Two areas get a
 dedicated pass on every PR: Security and Tests.
 
 ### General
@@ -336,7 +331,7 @@ dedicated pass on every PR: Security and Tests.
   unbounded load), not a guess.
 - Post each finding as an inline comment on the changed line. The summary lists what was checked, with a
   «Безопасность» part and a «Тесты» part; «not affected» is a valid answer, with one line why.
-- Check that the PR references its YouTrack issue and updates `README.md`, this file and `docs/` when it changes
+- Check that the PR references its YouTrack issue and updates `README.md` and `docs/` when it changes
   what they describe.
 
 ### Security
