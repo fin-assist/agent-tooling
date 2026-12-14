@@ -65,6 +65,8 @@ class TestRuleSources(unittest.TestCase):
                 self.assertIn("`@openai-review`", text)
                 self.assertNotIn("@claude", text)
                 policy = " ".join(text.split())
+                self.assertIn("two separate new PR comments", policy)
+                self.assertIn("Start the first with `@codex review` and the second with `@openai-review`", policy)
                 self.assertIn("only the tests that the changes could affect", policy)
                 self.assertIn("CI checks and coverage thresholds unchanged", policy)
 

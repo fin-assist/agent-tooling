@@ -2,6 +2,10 @@
 
 ### Skill selection before review (FIN-421)
 
+OpenAI Review uses only trusted skills installed on the Mac. It chooses the relevant skills locally and
+applies all mandatory base checks. The repository catalog and skill revision instructions below apply
+to reviewers using repository skills, including GitHub Codex.
+
 Before substantive review, map the diff to its domains and read the smallest sufficient set of available
 existing skills listed in [docs/review-skills/README.md](docs/review-skills/README.md). Read the selected
 `SKILL.md` files from the current PR commit and apply checks relevant to the change; naming a skill without
@@ -77,7 +81,8 @@ Do not merge constants of different meanings merely because the values match, or
 # Review follow-up
 
 - React to PR events when available. Otherwise check after 3 minutes, then every 2 minutes. For GitHub Codex,
-  a no-issues summary or a thumbs-up on the latest request for this head counts. A running job or eyes do not.
+  count a review or no-issues summary for this head, or a thumbs-up from `chatgpt-codex-connector[bot]`
+  on the latest request for this head. A running job or eyes do not count.
   With no result, repeat only the Codex request every 5 minutes until a result, an explicit error or an owner stop.
 - Fix verified findings on the same branch, reply and resolve threads, then request both reviews on the new head.
   Report outstanding checks and any missing review. Only the owner merges.
