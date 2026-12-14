@@ -14,7 +14,7 @@ The Mac runner lives in fin-assist/codex-review-runner. Consumers link to their 
 
 ## Code Review Rules
 
-Apply the [shared review policy](../AGENTS.md) and all linked sections of this profile.
+[Shared review rules](../shared.md#shared-review-rules)
 
 - Security. Trace event authorization, trusted revision selection, PR data,
   credentials, logs, cancellation and separation of the model from publication.

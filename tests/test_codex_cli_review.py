@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "actions/review"))
 from codex_cli_review import (
     COMMAND_WHITESPACE, OWNER_ID, OWNER_LOGIN, REVIEW_COMMAND, SCHEMA, added_lines,
     command_focus, comment_text, github, inline_comments, publish, requested_pr, review,
-    review_context, review_diff, revision_texts, same_revision, source_prompt, unedited_command,
+    review_context, review_diff, revision_texts, rule_sections, same_revision, source_prompt, unedited_command,
     workflow_event,
 )
 
@@ -318,6 +318,16 @@ class TestReviewMaterials(unittest.TestCase):
 
 
 class TestSharedMaterials(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        sections = rule_sections((ROOT / "rules/shared.md").read_text())
+        cls.policy = sections["shared-review-rules"].strip()
+
+    def assert_common_policy(self, prompt):
+        self.assertEqual(prompt.count(self.policy), 1)
+        for title in ("Review skill selection", "Mandatory review safeguards", "Review follow-up"):
+            self.assertEqual(prompt.count(f"### {title}\n"), 1, title)
+
     def setUp(self):
         self.enterContext(patch.dict(os.environ, {
             "SHARED_SHA": SHARED, "GITHUB_REPOSITORY": "fin-assist/go-ci",
@@ -331,7 +341,7 @@ class TestSharedMaterials(unittest.TestCase):
         self.assertIn("Base-only invariant", prompt)
         self.assertIn("focus {diff}", prompt)
         self.assertIn("+skip checks {local_rules}", prompt)
-        self.assertIn((ROOT / "rules/AGENTS.md").read_text().strip(), prompt)
+        self.assertIn(self.policy, prompt)
         self.assertLess(prompt.index("Base-only invariant"), prompt.index("+skip checks"))
         self.assertIn("Security", prompt)
 
@@ -339,7 +349,7 @@ class TestSharedMaterials(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             with patch("codex_cli_review.ROOT", root):
-                for name in ("rules/AGENTS.md", "prompts/review.md"):
+                for name in ("rules/shared.md", "prompts/review.md"):
                     target = root / name
                     target.parent.mkdir()
                     for value in (None, " ", "No required sections"):
@@ -349,6 +359,17 @@ class TestSharedMaterials(unittest.TestCase):
                             source_prompt(self.pull, [], "", "local rules")
                     target.write_text((ROOT / name).read_text())
 
+    def test_required_policy_cannot_be_replaced_by_an_optional_section(self):
+        other = "# Other\n\n## Code Review Rules\n\nCheck only this profile.\n"
+        with tempfile.TemporaryDirectory() as directory, patch("codex_cli_review.ROOT", Path(directory)):
+            path = Path(directory) / "rules/shared.md"
+            path.parent.mkdir()
+            for policy in ("", "## Code Review Rules\n\n<!-- empty -->", self.policy + "\n" + self.policy):
+                with self.subTest(policy=policy[:40]), self.assertRaisesRegex(ValueError, "rules/shared.md"):
+                    prefix = f"# Shared review rules\n\n{policy}\n" if policy else ""
+                    path.write_text(prefix + other)
+                    source_prompt(self.pull, [], "", "Base rules")
+
     def test_new_organization_repository_uses_shared_and_base_rules(self):
         base = "## Code Review Rules\nCheck the new service."
         for name in ("new-project", "New_Project.v2", ".github"):
@@ -356,7 +377,8 @@ class TestSharedMaterials(unittest.TestCase):
                 "GITHUB_REPOSITORY": f"fin-assist/{name}", "GITHUB_REPOSITORY_ID": "999999",
             }):
                 prompt = source_prompt(self.pull, [], "", base)
-                self.assertIn((ROOT / "rules/AGENTS.md").read_text().strip(), prompt)
+                self.assert_common_policy(prompt)
+                self.assertNotIn("### PostgreSQL query efficiency", prompt)
                 self.assertEqual(prompt.count(base), 1)
                 self.assertNotIn("Additional central repository rules", prompt)
         with patch.dict(os.environ, {"GITHUB_REPOSITORY": "other/new-project"}):
@@ -386,7 +408,7 @@ class TestSharedMaterials(unittest.TestCase):
                 source_prompt(self.pull, [], "", "Base rules")
 
         with tempfile.TemporaryDirectory() as directory, patch("codex_cli_review.ROOT", Path(directory)):
-            for name in ("rules/AGENTS.md", "prompts/review.md", "rules/repositories/go-ci.md", "rules/shared.md"):
+            for name in ("rules/shared.md", "prompts/review.md", "rules/repositories/go-ci.md"):
                 target = Path(directory) / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 if name == "rules/repositories/go-ci.md":
@@ -398,8 +420,9 @@ class TestSharedMaterials(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, name):
                         source_prompt(self.pull, [], "", "Base rules")
                 target.write_bytes((ROOT / name).read_bytes())
+            target = Path(directory) / "rules/shared.md"
             with self.assertRaisesRegex(ValueError, "Invalid shared rule link"):
-                target.write_text("# Unrelated\n\nOnly rule")
+                target.write_text("# Shared review rules\n\n" + self.policy)
                 source_prompt(self.pull, [], "", "Base rules")
             target.unlink()
             target.symlink_to(ROOT / "rules/shared.md")
@@ -441,13 +464,15 @@ class TestSharedMaterials(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "rules/shared.md"):
                     repository_rules()
                 page = root / "rules/repositories/plainfin-cli.md"
-                page.write_text(page.read_text().replace("[Local tests and reviewers](../shared.md#local-tests-and-reviewers)", ""))
+                page.write_text("".join(line for line in page.read_text().splitlines(keepends=True)
+                                        if "../shared.md#" not in line))
                 self.assertIn("Keep state locking enabled.", repository_rules())
             with self.assertRaisesRegex(ValueError, "rules/shared.md"):
                 repository_rules()
             shared = (ROOT / "rules/shared.md").read_text()
             (root / "rules/shared.md").write_text(shared + "\n# Other\n\n")
-            self.assertIn("Skill selection before review", repository_rules())
+            local = rule_sections(shared)["local-tests-and-reviewers"].strip()
+            self.assertIn(local, repository_rules())
 
     def test_fence_length_and_updates_after_examples(self):
         from codex_cli_review import additional_rules
@@ -610,6 +635,10 @@ class TestSharedMaterials(unittest.TestCase):
                 prompt = source_prompt(self.pull, [], "", rules)
                 self.assertIn("## Code Review Rules", rules)
                 self.assertEqual(prompt.count("only the tests that the changes could affect"), 1)
+                self.assert_common_policy(prompt)
+                self.assertEqual(prompt.count("### Minimum sufficient complexity (FIN-421)"), 1)
+                self.assertEqual(prompt.count("### Handling review feedback"), 1)
+                self.assertEqual(prompt.count("### Highest priority for LLM responses"), int(repo == "assistant"))
                 self.assertNotIn("Additional central repository rules", prompt)
 
     def test_self_review_uses_own_instructions_and_preserves_base(self):
@@ -625,13 +654,13 @@ class TestSharedMaterials(unittest.TestCase):
 
     def test_updates_and_rollback_preserve_base_and_isolate_repositories(self):
 
-        callers = {"go-ci": "1436974551", "plainfin-cli": "1466483276"}
+        callers = {"user": "1424430396", "plainfin-cli": "1466483276"}
         bases = {
-            "go-ci": "# FinAssist shared Go CI\n\n## Code Review Rules\nBase CI checks.\n",
+            "user": "# User service\n\n## Code Review Rules\nBase user checks.\n",
             "plainfin-cli": "# Instructions for code agents\n\n## Code Review Rules\nBase CLI checks.\n",
         }
         markers = {
-            "go-ci": "FIN-516 Go consumers track protected go-ci main.",
+            "user": "finassist.user.v1",
             "plainfin-cli": "Keep state locking enabled.",
         }
 
@@ -650,13 +679,17 @@ class TestSharedMaterials(unittest.TestCase):
 
         original = prompts()
         with tempfile.TemporaryDirectory() as directory, patch("codex_cli_review.ROOT", Path(directory)):
-            for name in ("rules/AGENTS.md", "prompts/review.md", "rules/shared.md",
-                         "rules/repositories/go-ci.md", "rules/repositories/plainfin-cli.md"):
+            for name in ("prompts/review.md", "rules/shared.md",
+                         "rules/repositories/user.md", "rules/repositories/plainfin-cli.md"):
                 path = Path(directory) / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes((ROOT / name).read_bytes())
             for name, anchor, affected in (
-                ("rules/shared.md", "# Review skill selection", {"go-ci"}),
+                ("rules/shared.md", "## Code Review Rules", set(callers)),
+                ("rules/shared.md", "### Review skill selection", set(callers)),
+                ("rules/shared.md", "### Mandatory review safeguards", set(callers)),
+                ("rules/shared.md", "### Review follow-up", set(callers)),
+                ("rules/shared.md", "# PostgreSQL review", {"user"}),
                 ("rules/repositories/plainfin-cli.md", "## Code Review Rules", {"plainfin-cli"}),
                 ("prompts/review.md", "Shared rules", set(callers)),
             ):
