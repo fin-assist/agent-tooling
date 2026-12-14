@@ -1,4 +1,4 @@
-<!-- GitHub repository 1424431954 at 6c00b2d9804ad1bf72174b68cd2da84810dd28aa -->
+<!-- GitHub repository 1424431954 at 1f40ded0084ab511e1770ac5e49eb9131386cd32 -->
 # Instructions for code agents
 
 FIN-368 rollout requires revision-capable bank-statement-data and analytics with complete acknowledged vectors for consumed snapshots before BFF/assistant. Legacy snapshots stay unknown until recalculation; empty vectors cannot certify a monthly chart. BFF must understand freshness codes before assistant emits them. Current-version evidence ignores obsolete wall-clock fields.
@@ -52,7 +52,7 @@ orientation map: read it and `README.md` first, then open only what the task tou
 | Question acceptance/retry, guarded keys and post-commit launch | `internal/asking/`, `internal/adapter/idempotency/`, `adapter/grpc/account/asking.go`, `adapter/postgres/asking.go` |
 | Pure OFF_TOPIC policy and terminal effects; atomic ledger application and post-commit metrics | `internal/domain/`, `internal/asking/`, `generation/ports.go`, `adapter/postgres/off_topic.go`; policy — `docs/generation.md` (FIN-161, FIN-232) |
 | Phase-owned original-RPC retry permission; canonical terminal/history cause | `asking.RequestRetryError`, `adapter/idempotency.ContractError`; `adapter/grpc/dialogue/mapper.go` dual-writes `finerr.NewResultStatus` and legacy fields using contracts gen/go v0.6.0; rollout — `docs/server.md` (FIN-225) |
-| Embedded model instructions and tool descriptions | `internal/generation/prompts.go`, `prompts/*.yaml`; model selection in `internal/app/wire.go`. Schemas and validation stay in Go. See `docs/generation.md` (FIN-737). |
+| Embedded model instructions and tool descriptions | `internal/generation/prompts.go`, `prompts/*.yaml`; select the AI Studio model with `activeModel` in `internal/config/generation.go`. `internal/app/wire.go` binds the prompt file to the effective model URI. Schemas and validation stay in Go. See `docs/generation.md` (FIN-737). |
 | Validated tool registry, typed handlers and metric names | `internal/generation/tool_registry.go`, `builtin_tools.go`; assembled once in `internal/app/wire.go` |
 | Stateless model/tool cycle, budgets and terminal accounting | `internal/generation/`, `adapter/postgres/generation.go`; policy and remaining work — `docs/generation.md` |
 | Server-built chart/rows, trusted navigation and selected LOCKED; provider citation list | `internal/generation/presenter.go`, `citations.go`; `present_result` schema in `builtin_tools.go` |
