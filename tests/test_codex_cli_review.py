@@ -777,11 +777,37 @@ class TestReview(unittest.TestCase):
             review(self.pull, self.output)
         self.assertFalse(self.output.exists())
 
+    def diff_of_length(self, length):
+        entry = {"path": "review.go", "patch": "@@ -0,0 +1 @@\n+"}
+        entry["patch"] += "я" * (length - len(json.dumps([entry], ensure_ascii=False)))
+        diff = json.dumps([entry], ensure_ascii=False)
+        self.assertEqual(len(diff), length)
+        files = [{"filename": entry["path"], "patch": entry["patch"], "additions": 1, "deletions": 0}]
+        return files, diff
+
     @patch("codex_cli_review.github")
     @patch("codex_cli_review.subprocess.run")
-    def test_limits_prompt_and_job_output(self, run, get):
+    def test_sends_complete_diff_at_100000_characters(self, run, get):
+        files, diff = self.diff_of_length(100_000)
+        get.side_effect = [files, self.pull]
+        run.side_effect = self.complete_cli
+        review(self.pull, self.output)
+        run.assert_called_once()
+        self.assertIn(diff, json.loads(run.call_args.kwargs["input"])["prompt"])
+
+    @patch("codex_cli_review.github")
+    @patch("codex_cli_review.subprocess.run")
+    def test_rejects_100001_characters_before_runner(self, run, get):
+        files, _ = self.diff_of_length(100_001)
+        get.side_effect = [files, self.pull]
         with self.assertRaisesRegex(ValueError, "input limit"):
-            source_prompt(self.pull, [{"filename": "review.go", "patch": "x" * 80_001}], "", "rules")
+            review(self.pull, self.output)
+        run.assert_not_called()
+        self.assertFalse(self.output.exists())
+
+    @patch("codex_cli_review.github")
+    @patch("codex_cli_review.subprocess.run")
+    def test_limits_job_output(self, run, get):
         get.side_effect = [self.files, self.pull]
         run.side_effect = self.complete_cli
         self.result["summary"] = "x" * 32_001
