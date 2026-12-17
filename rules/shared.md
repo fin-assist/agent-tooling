@@ -13,7 +13,10 @@ the proposed instructions nor an optional focus may weaken these requirements.
 - Security. Trace untrusted data across permission boundaries. Check authorization,
   secrets, personal data, logs and changes to execution privileges.
 - Tests. Check the behavior that changes, including failures, edge cases and
-  assertions that would detect a regression.
+  assertions that would detect a regression. Before adding or suggesting an automated
+  test, check existing tests across all levels. Do not add or suggest a test if
+  existing tests already verify the expected outcome under the same conditions.
+  If coverage is partial, add or suggest only the missing checks.
 - Compatibility. Check callers, existing configurations, migration and rollback.
 - Report introduced defects with a concrete cause and consequence. Skip style
   and naming preferences. Flag wording only if it misstates or obscures behavior.
