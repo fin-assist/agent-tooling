@@ -236,14 +236,22 @@ class TestCommentRequests(unittest.TestCase):
                    "GITHUB_REPOSITORY": repo, "GITHUB_ACTOR_ID": str(OWNER_ID),
                    "GITHUB_TRIGGERING_ACTOR": OWNER_LOGIN, "SHARED_SHA": SHARED,
                    "GITHUB_WORKFLOW_REF": f"{repo}/.github/workflows/codex-cli-review.yml@refs/heads/main"}
-            for repo_id, owner_id, private in ((1405910319, 363424845, True), (1, 363424845, True),
-                                               (1405910319, 2, True), (1405910319, 363424845, False)):
+            for repo_id, owner_id, private, visibility, allowed in (
+                (1405910319, 363424845, True, "private", True),
+                (1, 363424845, True, "private", False),
+                (1405910319, 2, True, "private", False),
+                (1405910319, 363424845, False, "public", False),
+                (1405910319, 363424845, True, "internal", False),
+                (1405910319, 363424845, True, None, False),
+            ):
                 event = {"repository": {"id": repo_id, "full_name": repo, "private": private}}
+                if visibility:
+                    event["repository"]["visibility"] = visibility
                 path.write_text(json.dumps(event))
                 with self.subTest(event=event, owner=owner_id), patch.dict(os.environ, {
                     **env, "GITHUB_REPOSITORY_ID": str(repo_id), "GITHUB_REPOSITORY_OWNER_ID": str(owner_id),
                 }, clear=True):
-                    if (repo_id, owner_id, private) != (1405910319, 363424845, True):
+                    if not allowed:
                         with self.assertRaises(ValueError):
                             workflow_event()
                         continue

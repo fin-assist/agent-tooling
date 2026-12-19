@@ -116,7 +116,8 @@ def workflow_event():
         raise ValueError("Unexpected GitHub repository, event, ref, or actor for Codex CLI review.")
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
     event_repo = event.get("repository", {})
-    if android_caller() and event_repo.get("private") is not True:
+    # GitHub also marks Enterprise-internal repositories as private.
+    if android_caller() and (event_repo.get("private") is not True or event_repo.get("visibility") != "private"):
         raise ValueError("Android review requires a private repository.")
     if (event_repo.get("full_name") != repo or type(event_repo.get("id")) is not int
             or str(event_repo["id"]) != os.environ.get("GITHUB_REPOSITORY_ID")):
