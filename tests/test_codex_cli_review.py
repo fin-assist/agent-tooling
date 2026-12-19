@@ -224,6 +224,35 @@ class TestCommentRequests(unittest.TestCase):
             requested_pr()
         get.assert_not_called()
 
+    def test_private_android_caller_uses_only_base_and_shared_rules(self):
+        # Exercise a name collision with a real fin-assist profile.
+        repo = "mobile/go-ci"
+        pull = {"number": 17, "base": {"sha": "a" * 40}, "head": {"sha": "b" * 40}}
+        rules = "## Code Review Rules\n### Security\nCheck consent.\n### Test coverage of use cases\nCheck flows."
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "event.json"
+            env = {"GITHUB_EVENT_NAME": "issue_comment", "GITHUB_EVENT_PATH": str(path),
+                   "GITHUB_REF": "refs/heads/main", "GITHUB_REF_PROTECTED": "true",
+                   "GITHUB_REPOSITORY": repo, "GITHUB_ACTOR_ID": str(OWNER_ID),
+                   "GITHUB_TRIGGERING_ACTOR": OWNER_LOGIN, "SHARED_SHA": SHARED,
+                   "GITHUB_WORKFLOW_REF": f"{repo}/.github/workflows/codex-cli-review.yml@refs/heads/main"}
+            for repo_id, owner_id, private in ((1405910319, 363424845, True), (1, 363424845, True),
+                                               (1405910319, 2, True), (1405910319, 363424845, False)):
+                event = {"repository": {"id": repo_id, "full_name": repo, "private": private}}
+                path.write_text(json.dumps(event))
+                with self.subTest(event=event, owner=owner_id), patch.dict(os.environ, {
+                    **env, "GITHUB_REPOSITORY_ID": str(repo_id), "GITHUB_REPOSITORY_OWNER_ID": str(owner_id),
+                }, clear=True):
+                    if (repo_id, owner_id, private) != (1405910319, 363424845, True):
+                        with self.assertRaises(ValueError):
+                            workflow_event()
+                        continue
+                    self.assertEqual(workflow_event(), event)
+                    with patch("codex_cli_review.revision_texts", return_value={"AGENTS.md": rules}):
+                        prompt = source_prompt(pull, [], "", review_context(pull))
+                    self.assertIn(rules, prompt)
+                    self.assertIn("### Mandatory review safeguards", prompt)
+                    self.assertNotIn("Additional central repository rules", prompt)
 
     def test_requires_an_owner_comment_event_from_this_repository(self):
         with tempfile.TemporaryDirectory() as directory:

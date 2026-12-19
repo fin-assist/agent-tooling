@@ -15,6 +15,8 @@ ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW_BRANCH = "refs/heads/main"
 WORKFLOW_PATH = ".github/workflows/codex-cli-review.yml"
 ORGANIZATION = "fin-assist"
+ANDROID_OWNER_ID = "363424845"
+ANDROID_REPOSITORY_ID = "1405910319"
 OWNER_ID = 10077243
 OWNER_LOGIN = "avtomon"
 REVIEW_COMMAND = "@openai-review"
@@ -94,10 +96,15 @@ def github(endpoint, *, pages=False, payload=None):
     return [item for page in data for item in page] if pages else data
 
 
+def android_caller():
+    return (os.environ.get("GITHUB_REPOSITORY_OWNER_ID") == ANDROID_OWNER_ID
+            and os.environ.get("GITHUB_REPOSITORY_ID") == ANDROID_REPOSITORY_ID)
+
+
 def workflow_event():
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     if (
-        repo.split("/", 1)[0] != ORGANIZATION
+        (repo.split("/", 1)[0] != ORGANIZATION and not android_caller())
         or "/" not in repo
         or os.environ.get("GITHUB_EVENT_NAME") != "issue_comment"
         or os.environ.get("GITHUB_REF") != WORKFLOW_BRANCH
@@ -109,6 +116,8 @@ def workflow_event():
         raise ValueError("Unexpected GitHub repository, event, ref, or actor for Codex CLI review.")
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
     event_repo = event.get("repository", {})
+    if android_caller() and event_repo.get("private") is not True:
+        raise ValueError("Android review requires a private repository.")
     if (event_repo.get("full_name") != repo or type(event_repo.get("id")) is not int
             or str(event_repo["id"]) != os.environ.get("GITHUB_REPOSITORY_ID")):
         raise ValueError("GitHub event names a different repository.")
@@ -364,6 +373,9 @@ def assemble_rules(page, shared):
 
 def repository_rules():
     """Look up optional additions for a caller already authorized by organization."""
+    # Android owns its full AGENTS.md. Never load a same-named fin-assist profile.
+    if android_caller():
+        return None
     owner, _, name = repository().partition("/")
     if owner != ORGANIZATION or not re.fullmatch(r"[a-zA-Z0-9_.-]+", name) or name in {".", ".."}:
         raise ValueError("Invalid repository for central rules.")
