@@ -34,6 +34,11 @@ REVIEW_POLICY = "shared-review-rules"
 RELEASE_RULES_PATH = "docs/releasing.md"
 MAX_BLOB_BYTES = 256_000
 MAX_DIFF_LENGTH = 100_000
+CONTRACTS = "fin-assist/contracts"
+GENERATED_ONLY = {
+    "summary": "Ревью пропущено. Изменились только сгенерированные файлы Protobuf. Модель не вызывалась.",
+    "findings": [],
+}
 MAX_FINDINGS = 12
 MAX_TITLE_LENGTH = 250
 MAX_DETAIL_LENGTH = 4_000
@@ -242,6 +247,13 @@ def review_context(pull):
         rules += f"\n\n# {RELEASE_RULES_PATH}\n{release_rules}"
 
     return rules
+
+
+def review_files(files):
+    if repository() != CONTRACTS:
+        return files
+    return [file for file in files
+            if not (file["filename"].startswith("gen/go/") and file["filename"].endswith(".pb.go"))]
 
 
 def review_diff(files):
@@ -572,8 +584,13 @@ def review(pull, output, focus=""):
 
     if pull.get("changed_files", len(files)) != len(files):
         raise ValueError("GitHub did not provide the complete PR file list.")
-    prompt = source_prompt(pull, files, focus, review_context(pull))
+    selected = review_files(files)
     print(f"Shared workflow {shared_sha()} base {pull['base']['sha']} head {pull['head']['sha']}", flush=True)
+    if files and not selected:
+        print(f"::notice::{GENERATED_ONLY['summary']}", flush=True)
+        output.write_text(result_evidence(pull, GENERATED_ONLY, None), encoding="utf-8")
+        return
+    prompt = source_prompt(pull, selected, focus, review_context(pull))
     # Resolve once so an upgrade cannot mix the interpreter and script of two versions.
     root = RUNNER.resolve()
     settings = review_settings()
@@ -623,7 +640,9 @@ def publish(pull, result, focus=""):
     evidence = json.loads(result.read_text(encoding="utf-8"))
     head, base, number = pull["head"]["sha"], pull["base"]["sha"], pull["number"]
     model = evidence["model"]
-    if (not isinstance(model, str) or not MODEL_NAME.fullmatch(model)
+    skipped = model is None and repository() == CONTRACTS and evidence["review"] == GENERATED_ONLY
+    valid_model = isinstance(model, str) and MODEL_NAME.fullmatch(model)
+    if (not (skipped or valid_model)
             or evidence.get("shared") != shared_sha()
             or (evidence["head"], evidence["base"], evidence["number"]) != (head, base, number)):
         raise ValueError("Review result belongs to a different revision or model.")
@@ -637,8 +656,13 @@ def publish(pull, result, focus=""):
         print("This review is already published for the revision and focus.")
         return
     result = evidence["review"]
-    comments = inline_comments(result["findings"], github(f"{endpoint}/files", pages=True))
-    body = f"{marker}\n\nРевью Codex CLI · {model}\n\n{comment_text(result['summary'], MAX_SUMMARY_LENGTH)}"
+    files = github(f"{endpoint}/files", pages=True)
+    selected = review_files(files)
+    if skipped and (not files or selected or len(files) != pull["changed_files"]):
+        raise ValueError("Cannot skip review of a non-generated or incomplete PR.")
+    comments = inline_comments(result["findings"], selected)
+    heading = "" if skipped else f"Ревью Codex CLI · {model}\n\n"
+    body = f"{marker}\n\n{heading}{comment_text(result['summary'], MAX_SUMMARY_LENGTH)}"
     if not same_revision(pull, github(endpoint)):
         raise ValueError("PR revision changed before publication.")
     published = github(f"{endpoint}/reviews", payload={

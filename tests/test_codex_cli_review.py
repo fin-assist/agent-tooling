@@ -28,6 +28,7 @@ SHARED = "c" * 40
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = "fin-assist/example"
 REPOSITORY_ID = 1436974551
+CONTRACTS = {"GITHUB_REPOSITORY": "fin-assist/contracts", "GITHUB_REPOSITORY_ID": "1418924994"}
 
 
 class TestCodexReview(unittest.TestCase):
@@ -832,6 +833,75 @@ class TestReview(unittest.TestCase):
         run.assert_called_once()
         self.assertIn(diff, json.loads(run.call_args.kwargs["input"])["prompt"])
 
+    @patch.dict(os.environ, CONTRACTS)
+    @patch("codex_cli_review.github")
+    @patch("codex_cli_review.subprocess.run")
+    def test_contracts_filters_generated_patches_before_validation_and_size_limit(self, run, get):
+        paths = ["proto/resource.proto", "docs/grpc-api.md", "gen/go/v1/resource_test.go",
+                 "gen/go/go.mod", "gen/go/go.sum", "gen/go/v1/manual.go",
+                 "other/gen/go/v1/resource.pb.go", "gen/go/v1/resource.pb.go.txt"]
+        kept = [{"filename": path, "patch": "+keep " + path} for path in paths]
+        files = [
+            {"filename": "gen/go/api/v1/resource.pb.go", "patch": "+" + "x" * 100_000},
+            {"filename": "gen/go/api/v1/resource_grpc.pb.go", "additions": 42},
+            *kept,
+        ]
+        get.side_effect = [files, self.pull]
+        run.side_effect = self.complete_cli
+        review(dict(self.pull, changed_files=len(files)), self.output)
+        run.assert_called_once()
+        prompt = json.loads(run.call_args.kwargs["input"])["prompt"]
+        self.assertIn(json.dumps([{"path": path, "patch": "+keep " + path} for path in paths]), prompt)
+        self.assertNotIn("gen/go/api/v1/resource", prompt)
+        self.assertNotIn("x" * 100, prompt)
+
+    @patch.dict(os.environ, CONTRACTS)
+    @patch("codex_cli_review.github")
+    @patch("codex_cli_review.subprocess.run")
+    def test_generated_only_skip_is_published_without_running_model(self, run, get):
+        files = [{"filename": "gen/go/resource.pb.go", "additions": 1}]
+        pull = dict(self.pull, changed_files=1)
+        get.side_effect = [files, pull, [], files, pull, {"html_url": "review"}]
+        review(pull, self.output)
+        publish(pull, self.output)
+        run.assert_not_called()
+        payload = get.call_args.kwargs["payload"]
+        self.assertEqual(payload["comments"], [])
+        self.assertEqual(payload["commit_id"], pull["head"]["sha"])
+        self.assertIn("Ревью пропущено", payload["body"])
+        self.assertIn("Protobuf", payload["body"])
+
+        for current, count in ((self.files, 1), ([], 0), (files, 2)):
+            with self.subTest(files=current, count=count), self.assertRaisesRegex(ValueError, "Cannot skip"):
+                get.side_effect = [[], current]
+                publish(dict(pull, changed_files=count), self.output)
+
+    @patch.dict(os.environ, CONTRACTS)
+    @patch("codex_cli_review.github")
+    @patch("codex_cli_review.subprocess.run")
+    def test_contracts_rejects_incomplete_list_patch_and_oversized_remaining_diff(self, run, get):
+        generated = {"filename": "gen/go/v1/service.pb.go", "patch": "+generated", "additions": 1}
+        oversized, _ = self.diff_of_length(100_001)
+        for expected, remaining in (
+            ("complete PR file list", []),
+            ("complete patch", [{"filename": "proto/service.proto", "patch": "+one", "additions": 2}]),
+            ("input limit", oversized),
+        ):
+            with self.subTest(expected=expected), self.assertRaisesRegex(ValueError, expected):
+                get.side_effect = [[generated, *remaining], self.pull]
+                review(dict(self.pull, changed_files=2), self.output)
+        run.assert_not_called()
+        self.assertFalse(self.output.exists())
+
+    @patch("codex_cli_review.github")
+    @patch("codex_cli_review.subprocess.run")
+    def test_other_repository_keeps_same_protobuf_path(self, run, get):
+        path = "gen/go/api/v1/resource.pb.go"
+        get.side_effect = [[dict(self.files[0], filename=path)], self.pull]
+        run.side_effect = self.complete_cli
+        review(self.pull, self.output)
+        self.assertIn(path, json.loads(run.call_args.kwargs["input"])["prompt"])
+
     @patch("codex_cli_review.github")
     @patch("codex_cli_review.subprocess.run")
     def test_rejects_100001_characters_before_runner(self, run, get):
@@ -987,6 +1057,17 @@ class TestPublish(unittest.TestCase):
         self.assertEqual(github.call_args_list, [
             call("pulls/417/reviews", pages=True), call("pulls/417/files", pages=True),
         ])
+
+    @patch.dict(os.environ, CONTRACTS)
+    @patch("codex_cli_review.github")
+    def test_rejects_finding_on_excluded_generated_line_without_post(self, github):
+        path = "gen/go/v1/service_grpc.pb.go"
+        self.finding["path"] = path
+        self.save(self.receipt)
+        github.side_effect = [[], [*self.files, dict(self.files[0], filename=path)]]
+        with self.assertRaisesRegex(ValueError, "added PR diff line"):
+            publish(self.pull, self.result)
+        self.assertFalse(any("payload" in c.kwargs for c in github.call_args_list))
 
     @patch("codex_cli_review.github")
     def test_rejects_empty_or_oversized_summary_without_post(self, github):
