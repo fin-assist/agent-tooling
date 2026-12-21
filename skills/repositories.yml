@@ -88,3 +88,8 @@ repositories:
     include: [cicd-security, github-actions-validator, go-project-and-api-design, go-security-hardening,
       go-service-boundaries, go-testing-and-verification, observability-and-instrumentation, review-go-engineering-change]
     variants: {github-actions-validator: plainfin-read-only}
+  '1505556862':
+    groups: [base, go]
+    include: [api-and-interface-design, connection-pooling, database-performance-triage, database-testing,
+      database-transactions, design-postgres-tables, go-service-boundaries, idempotency-keys, observability-and-instrumentation,
+      postgres-database-migration, postgres-indexing, postgres-query-tuning, senior-architect]
