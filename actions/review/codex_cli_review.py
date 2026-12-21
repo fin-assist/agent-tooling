@@ -249,23 +249,43 @@ def review_context(pull):
     return rules
 
 
+def generated_protobuf(path):
+    return path.startswith("gen/go/") and path.endswith(".pb.go")
+
+
 def review_files(files):
     if repository() != CONTRACTS:
         return files
-    return [file for file in files
-            if not (file["filename"].startswith("gen/go/") and file["filename"].endswith(".pb.go"))]
+    selected = []
+    for file in files:
+        path = file["filename"]
+        generated = generated_protobuf(path)
+        if file.get("status") == "renamed":
+            previous = file.get("previous_filename")
+            if not previous:
+                raise ValueError("Missing original path for a renamed file.")
+            if generated != generated_protobuf(previous):
+                # Preserve both paths across the boundary, but only review a non-generated patch.
+                file = {"filename": path} if generated else file
+                selected.append(dict(file, previous_path=previous))
+                continue
+        if not generated:
+            selected.append(file)
+    return selected
 
 
 def review_diff(files):
+    entries = []
     for file in files:
         patch = file.get("patch", "")
         for prefix, field in (("+", "additions"), ("-", "deletions")):
             if field in file and sum(line.startswith(prefix) for line in patch.split("\n")) != file[field]:
                 raise ValueError("GitHub did not provide a complete patch for the PR.")
-    diff = json.dumps(
-        [{"path": file["filename"], "patch": file.get("patch", "")} for file in files],
-        ensure_ascii=False,
-    )
+        entry = {"path": file["filename"], "patch": patch}
+        if "previous_path" in file:
+            entry["previous_path"] = file["previous_path"]
+        entries.append(entry)
+    diff = json.dumps(entries, ensure_ascii=False)
     if len(diff) > MAX_DIFF_LENGTH:
         raise ValueError("Diff exceeds the Codex CLI review input limit.")
     return diff

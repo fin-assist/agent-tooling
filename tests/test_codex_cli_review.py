@@ -846,20 +846,45 @@ class TestReview(unittest.TestCase):
             {"filename": "gen/go/api/v1/resource_grpc.pb.go", "additions": 42},
             *kept,
         ]
+        kept[2].update(status="renamed", previous_filename="gen/go/v1/old.pb.go")
         get.side_effect = [files, self.pull]
         run.side_effect = self.complete_cli
         review(dict(self.pull, changed_files=len(files)), self.output)
         run.assert_called_once()
         prompt = json.loads(run.call_args.kwargs["input"])["prompt"]
-        self.assertIn(json.dumps([{"path": path, "patch": "+keep " + path} for path in paths]), prompt)
+        expected = [{"path": path, "patch": "+keep " + path} for path in paths]
+        expected[2]["previous_path"] = "gen/go/v1/old.pb.go"
+        self.assertIn(json.dumps(expected), prompt)
         self.assertNotIn("gen/go/api/v1/resource", prompt)
         self.assertNotIn("x" * 100, prompt)
 
     @patch.dict(os.environ, CONTRACTS)
     @patch("codex_cli_review.github")
     @patch("codex_cli_review.subprocess.run")
+    def test_move_into_generated_tree_keeps_rename_without_generated_patch(self, run, get):
+        moved = {"status": "renamed", "previous_filename": "manual.go", "filename": "gen/go/v1/moved.pb.go",
+                 "patch": "@@ -0,0 +1 @@\n+generated content", "additions": 42}
+        get.side_effect = [[moved], self.pull]
+        self.result["findings"] = [{"path": moved["filename"], "line": 1, "severity": "P2",
+                                    "title": "Generated", "detail": "Excluded"}]
+        run.side_effect = self.complete_cli
+        review(self.pull, self.output)
+        run.assert_called_once()
+        prompt = json.loads(run.call_args.kwargs["input"])["prompt"]
+        self.assertIn('"previous_path": "manual.go"', prompt)
+        self.assertIn('"path": "gen/go/v1/moved.pb.go"', prompt)
+        self.assertNotIn("+generated content", prompt)
+
+        get.side_effect = [[], [moved]]
+        with self.assertRaisesRegex(ValueError, "added PR diff line"):
+            publish(self.pull, self.output)
+
+    @patch.dict(os.environ, CONTRACTS)
+    @patch("codex_cli_review.github")
+    @patch("codex_cli_review.subprocess.run")
     def test_generated_only_skip_is_published_without_running_model(self, run, get):
-        files = [{"filename": "gen/go/resource.pb.go", "additions": 1}]
+        files = [{"filename": "gen/go/resource.pb.go", "additions": 1, "status": "renamed",
+                  "previous_filename": "gen/go/v1/resource.pb.go"}]
         pull = dict(self.pull, changed_files=1)
         get.side_effect = [files, pull, [], files, pull, {"html_url": "review"}]
         review(pull, self.output)
@@ -871,7 +896,8 @@ class TestReview(unittest.TestCase):
         self.assertIn("Ревью пропущено", payload["body"])
         self.assertIn("Protobuf", payload["body"])
 
-        for current, count in ((self.files, 1), ([], 0), (files, 2)):
+        moved = [dict(files[0], previous_filename="manual.go")]
+        for current, count in ((self.files, 1), ([], 0), (files, 2), (moved, 1)):
             with self.subTest(files=current, count=count), self.assertRaisesRegex(ValueError, "Cannot skip"):
                 get.side_effect = [[], current]
                 publish(dict(pull, changed_files=count), self.output)
@@ -884,6 +910,9 @@ class TestReview(unittest.TestCase):
         oversized, _ = self.diff_of_length(100_001)
         for expected, remaining in (
             ("complete PR file list", []),
+            ("Missing original path", [{"filename": "gen/go/a.pb.go", "status": "renamed"}]),
+            ("complete patch", [{"filename": "manual.go", "previous_filename": "gen/go/b.pb.go",
+                                 "status": "renamed", "additions": 1}]),
             ("complete patch", [{"filename": "proto/service.proto", "patch": "+one", "additions": 2}]),
             ("input limit", oversized),
         ):
