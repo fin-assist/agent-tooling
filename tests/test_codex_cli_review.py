@@ -882,6 +882,17 @@ class TestReview(unittest.TestCase):
     @patch.dict(os.environ, CONTRACTS)
     @patch("codex_cli_review.github")
     @patch("codex_cli_review.subprocess.run")
+    def test_generated_only_requires_review_sources_before_skip(self, run, get):
+        get.side_effect = [[{"filename": "gen/go/v1/service.pb.go"}], self.pull]
+        with patch("codex_cli_review.review_context", side_effect=ValueError("Missing base rules")):
+            with self.assertRaisesRegex(ValueError, "Missing base rules"):
+                review(self.pull, self.output)
+        run.assert_not_called()
+        self.assertFalse(self.output.exists())
+
+    @patch.dict(os.environ, CONTRACTS)
+    @patch("codex_cli_review.github")
+    @patch("codex_cli_review.subprocess.run")
     def test_generated_only_skip_is_published_without_running_model(self, run, get):
         files = [{"filename": "gen/go/resource.pb.go", "additions": 1, "status": "renamed",
                   "previous_filename": "gen/go/v1/resource.pb.go"}]

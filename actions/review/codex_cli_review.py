@@ -605,15 +605,15 @@ def review(pull, output, focus=""):
     if pull.get("changed_files", len(files)) != len(files):
         raise ValueError("GitHub did not provide the complete PR file list.")
     selected = review_files(files)
+    prompt = source_prompt(pull, selected, focus, review_context(pull))
+    settings = review_settings()
     print(f"Shared workflow {shared_sha()} base {pull['base']['sha']} head {pull['head']['sha']}", flush=True)
     if files and not selected:
         print(f"::notice::{GENERATED_ONLY['summary']}", flush=True)
         output.write_text(result_evidence(pull, GENERATED_ONLY, None), encoding="utf-8")
         return
-    prompt = source_prompt(pull, selected, focus, review_context(pull))
     # Resolve once so an upgrade cannot mix the interpreter and script of two versions.
     root = RUNNER.resolve()
-    settings = review_settings()
     process = subprocess.run(
         [root / "venv/bin/python", "-I", root / "runner.py"],
         input=json.dumps({"prompt": prompt, "schema": SCHEMA}), text=True,
