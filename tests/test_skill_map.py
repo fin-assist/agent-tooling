@@ -63,12 +63,12 @@ class TestSkillMap(unittest.TestCase):
         self.assertEqual(expected_variants, {(name, variant) for name, item in skills.items()
                                              for variant in item.get("variants", {})})
         self.assertEqual(used, set(groups))
-        self.assertEqual(len(selections), 21)
-        self.assertEqual(sum(map(len, selections.values())), 337)
+        self.assertEqual(len(selections), 22)
+        self.assertEqual(sum(map(len, selections.values())), 361)
         self.assertEqual(len(set().union(*selections.values())), 40)
         # Derived independently from the per-repository snapshots, including variants.
         digest = sha256(json.dumps(selections, sort_keys=True).encode()).hexdigest()
-        self.assertEqual(digest, "10db35d53008caefdd0d2bc4fc3c9d34ac80e4f56922a70d9933ee6d113399e2")
+        self.assertEqual(digest, "ce92d80db6c267ff62a84e0d14b370a6e373ecc7b06205c0f9cd0b1ce2344450")
 
     def test_static_review_override(self):
         folder = SKILLS / "variants"
