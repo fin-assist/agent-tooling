@@ -275,7 +275,7 @@ common/tests/test_quality.py and run in source CI. Local Python tests check cons
 
 ### Existing mandatory review passes
 
-Both reviewers apply `Code Review Rules`. Two areas get a
+Apply `Code Review Rules`. Two areas get a
 dedicated pass on every PR: Security and Tests.
 
 ### General

@@ -26,4 +26,4 @@ Verify public behavior with positive and failure scenarios. Separate Go unit, in
 
 ### Review requests
 
-In each review request include the latest SHA, relevant risks, and the Security, Tests and Compatibility passes. Before reporting readiness, verify required CI on the current head for every PR and both reviews on that head for non-release PRs. Merge, tags and releases remain under the owner's control.
+In each review request include the latest SHA, relevant risks, and the Security, Tests and Compatibility passes. Before reporting readiness, verify required CI on the current head for every PR and the GitHub Codex review on that head for non-release PRs. Merge, tags and releases remain under the owner's control.

@@ -24,19 +24,19 @@ This repository owns reusable Go CI, lint profiles and their regression tests. I
   artifact selection, SSH and the report. Keep the stage dispatch credential in the main-only
   `stage-request` Environment, separate from production.
 - Ordinary source PRs require owner authorization to merge. Do not change protections or secrets.
-- Include Security and Tests in both requests. Do not wait for CI before requesting re-review after a fix.
+- Include Security and Tests in the GitHub Codex request. Do not wait for CI before requesting re-review after a fix.
 - FIN-456 owns one shared Renovate controller/regression suite in `common/renovate/`; `.github/renovate-policy.json`,
   `renovate-base.json` remain caller data. See `docs/shared-renovate.md` and `docs/renovate-policy.md`. Run affected policy tests with a process timeout.
   `shared-source` remains required alongside both policy checks. Go compiler/toolchain updates, including
   mixed PRs and `uses-with` Go versions, are manual. Bootstrap, protections and activation are separate
   owner operations; disabled controller code must not read credentials, files or GitHub APIs.
 
-Review scope for both commands (repository skill selection applies to GitHub Codex only):
+Review scope for GitHub Codex:
 
 ```text
 Проведите ревью по Code Review Rules в AGENTS.md, включая Security, Tests, Compatibility и другие обязательные проходы.
   Для GitHub Codex перед содержательной проверкой выберите минимальный набор навыков из https://github.com/fin-assist/agent-tooling/blob/main/skills/repositories.md.
-  Для GitHub Codex прочитайте выбранные SKILL.md из той же ревизии agent-tooling. Для OpenAI Review используйте навыки на Mac.
+  Прочитайте выбранные SKILL.md из той же ревизии agent-tooling.
   В сводке укажите названия применённых навыков, если применяли их; отсутствие навыка не отменяет обязательных проходов.
 Замечания — на русском, inline на изменённых строках.
 Не придирайтесь к стилю и выбору имён. Замечания к формулировкам в документации

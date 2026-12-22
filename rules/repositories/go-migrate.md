@@ -191,7 +191,7 @@ success before merging own-ref config; actual protections, credentials and activ
 
 ### Existing mandatory review passes
 
-Both reviewers apply `Code Review Rules`. Three areas get a
+Apply `Code Review Rules`. Three areas get a
 dedicated pass on every PR: Security, Tests and Compatibility. A flaw here is copied into every service that
 updates the library.
 

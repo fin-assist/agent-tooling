@@ -60,8 +60,12 @@ class TestRuleSources(unittest.TestCase):
         key = "local-tests-and-reviewers"
         current = self.shared[key]
         policy = " ".join(current.split())
-        self.assertIn("two separate new PR comments", policy)
-        self.assertIn("Start the first with `@codex review` and the second with `@openai-review`", policy)
+        self.assertIn("request only GitHub Codex", policy)
+        self.assertIn("one new PR comment in Russian", policy)
+        self.assertIn("starting with `@codex review`", policy)
+        self.assertIn("Skip review requests for release PRs", policy)
+        self.assertIn("manually request OpenAI Review with a separate `@openai-review`", policy)
+        self.assertIn("request only GitHub Codex on the new head", self.shared["shared-review-rules"])
         self.assertIn("only the tests that the changes could affect", policy)
         self.assertIn("CI checks and coverage thresholds unchanged", policy)
         edited = {**self.shared, key: current + "New shared rule\n"}
@@ -69,6 +73,7 @@ class TestRuleSources(unittest.TestCase):
             with self.subTest(repository=name):
                 before = assemble_rules(page, self.shared)
                 self.assertNotIn("@claude", before)
+                self.assertNotRegex(before, r"(?i)\bboth\s+reviewers?\b|\bboth\s+reviews\b|review scope for both")
                 self.assertNotIn("<!-- local-only -->", before)
                 after = assemble_rules(page, edited)
                 self.assertEqual(after.count("New shared rule"), 1)
