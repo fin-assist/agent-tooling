@@ -34,6 +34,14 @@ REVIEW_POLICY = "shared-review-rules"
 RELEASE_RULES_PATH = "docs/releasing.md"
 MAX_BLOB_BYTES = 256_000
 MAX_DIFF_LENGTH = 100_000
+MAX_DISCUSSION_LENGTH = 16_000
+MAX_COMMENT_PAGES = 3
+MAX_EXCLUDED_LENGTH = 8_000
+REVIEW_BOT = "github-actions[bot]"
+REVIEW_MARKER = re.compile(
+    r"^<!-- FIN-747 codex-cli-review [a-f0-9]{40} [a-f0-9]{40} ([a-f0-9]{40})"
+    r"(?: [a-f0-9]{64})?(?: replies=[a-f0-9]{64})? -->"
+)
 CONTRACTS = "fin-assist/contracts"
 GENERATED_ONLY = {
     "summary": "Ревью пропущено. Изменились только сгенерированные файлы Protobuf. Модель не вызывалась.",
@@ -544,7 +552,88 @@ def additional_rules(central, base):
     return "\n\n".join(additions)
 
 
-def source_prompt(pull, files, focus, rules):
+def excluded_patches(files):
+    if repository() != CONTRACTS:
+        return "[]"
+    entries = []
+    omitted = '{"remaining_paths_omitted": true}'
+    remaining = MAX_EXCLUDED_LENGTH - len(omitted) - 2
+    for file in files:
+        if generated_protobuf(file["filename"]):
+            entry = {k: file[k] for k in ("filename", "status", "previous_filename") if k in file}
+            encoded = json.dumps(entry, ensure_ascii=False)
+            remaining -= len(encoded) + 2
+            if remaining < 0:
+                entries.append(omitted)
+                break
+            entries.append(encoded)
+    return "[" + ", ".join(entries) + "]"
+
+
+def discussion_text(body, limit=None):
+    text = body[:limit]
+    while len(json.dumps(text, ensure_ascii=False)) > MAX_DISCUSSION_LENGTH // 3:
+        text = text[:len(text) // 2]
+    return text if text == body else text[:-1] + "…"
+
+
+def discussion_context(pull):
+    if pull.get("review_comments") == 0:
+        return "[]", ""
+    endpoint = f"pulls/{pull['number']}"
+    try:
+        revisions = {}
+        for review in github(f"{endpoint}/reviews", pages=True):
+            marker = REVIEW_MARKER.match(review.get("body") or "")
+            if marker and (review.get("user") or {}).get("login") == REVIEW_BOT:
+                revisions[review["id"]] = marker[1]
+        if not revisions:
+            return "[]", ""
+        comments = {}
+        for page in range(1, MAX_COMMENT_PAGES + 1):
+            batch = github(f"{endpoint}/comments?sort=created&direction=desc&per_page=100&page={page}")
+            comments.update((comment["id"], comment) for comment in batch)
+            if len(batch) < 100:
+                break
+    except (subprocess.SubprocessError, OSError, ValueError):
+        return "[]", "История ответов на замечания недоступна."
+
+    threads = {}
+    partial = len(batch) == 100 or len(comments) < pull.get("review_comments", 0)
+    for reply in comments.values():
+        parent = reply.get("in_reply_to_id")
+        if not parent:
+            continue
+        root = comments.get(parent)
+        if not root:
+            partial = True
+            continue
+        if (root.get("in_reply_to_id") or root["pull_request_review_id"] not in revisions
+                or (root.get("user") or {}).get("login") != REVIEW_BOT):
+            continue
+        if root["id"] not in threads:
+            finding = discussion_text(root["body"])
+            partial |= finding != root["body"]
+            threads[root["id"]] = {
+                "revision": revisions[root["pull_request_review_id"]], "path": root["path"],
+                "line": root.get("original_line") or root.get("line"), "finding": finding,
+                "replies": [],
+            }
+        replies = threads[root["id"]]["replies"]
+        body = discussion_text(reply["body"], MAX_DETAIL_LENGTH)
+        partial |= body != reply["body"]
+        replies.append({"id": reply["id"], "author": (reply.get("user") or {}).get("login"), "body": body})
+        if len(json.dumps(list(threads.values()), ensure_ascii=False)) > MAX_DISCUSSION_LENGTH:
+            replies.pop()
+            if not replies:
+                del threads[root["id"]]
+            partial = True
+            break
+    warning = "История ответов на замечания может быть неполной." if partial else ""
+    return json.dumps(list(threads.values()), ensure_ascii=False), warning
+
+
+def source_prompt(pull, files, focus, rules, *, discussions="[]", excluded="[]", summary_limit=MAX_SUMMARY_LENGTH):
     try:
         sections = rule_sections(required_text(SHARED_RULES_PATH), {REVIEW_POLICY})
         shared = sections.get(REVIEW_POLICY, "").rstrip()
@@ -556,9 +645,10 @@ def source_prompt(pull, files, focus, rules):
         "repository": repository(), "number": pull["number"], "shared_sha": shared_sha(),
         "base_sha": pull["base"]["sha"], "head_sha": pull["head"]["sha"],
         "shared_rules": shared, "local_rules": rules, "diff": review_diff(files),
+        "discussions": discussions, "excluded": excluded,
         "focus": json.dumps(focus, ensure_ascii=False), "max_findings": MAX_FINDINGS,
         "title_limit": MAX_TITLE_LENGTH, "detail_limit": MAX_DETAIL_LENGTH,
-        "summary_limit": MAX_SUMMARY_LENGTH,
+        "summary_limit": summary_limit,
     }
     names = {name for _, name, _, _ in Formatter().parse(template) if name is not None}
     if names != fields.keys():
@@ -571,10 +661,12 @@ def source_prompt(pull, files, focus, rules):
     return template.format_map(fields) + "\n"
 
 
-def result_evidence(pull, report, model):
+def result_evidence(pull, report, model, discussion_key=None):
     result = {"summary": report["summary"][:MAX_SUMMARY_LENGTH], "findings": []}
     evidence = {"shared": shared_sha(), "head": pull["head"]["sha"], "base": pull["base"]["sha"],
                 "number": pull["number"], "model": model, "review": result}
+    if discussion_key:
+        evidence["discussion_key"] = discussion_key
     for finding in report["findings"][:MAX_FINDINGS]:
         result["findings"].append({
             **finding,
@@ -605,7 +697,13 @@ def review(pull, output, focus=""):
     if pull.get("changed_files", len(files)) != len(files):
         raise ValueError("GitHub did not provide the complete PR file list.")
     selected = review_files(files)
-    prompt = source_prompt(pull, selected, focus, review_context(pull))
+    rules = review_context(pull)
+    discussions, warning = discussion_context(pull) if selected else ("[]", "")
+    if warning:
+        print(f"::warning::{warning}", flush=True)
+    prefix = warning + "\n\n" if warning else ""
+    prompt = source_prompt(pull, selected, focus, rules, discussions=discussions,
+                           excluded=excluded_patches(files), summary_limit=MAX_SUMMARY_LENGTH - len(prefix))
     settings = review_settings()
     print(f"Shared workflow {shared_sha()} base {pull['base']['sha']} head {pull['head']['sha']}", flush=True)
     if files and not selected:
@@ -628,7 +726,11 @@ def review(pull, output, focus=""):
             or response.get("model_reasoning_effort") != settings["model_reasoning_effort"]):
         raise ValueError("Invalid runner model.")
     print(f"Codex CLI via ChatGPT: {model}. Focus supplied: {bool(focus)}.", flush=True)
-    output.write_text(result_evidence(pull, response["review"], model), encoding="utf-8")
+    report = response["review"]
+    if prefix and report["summary"].strip():
+        report["summary"] = prefix + report["summary"]
+    key = sha256(discussions.encode()).hexdigest() if discussions != "[]" else None
+    output.write_text(result_evidence(pull, report, model, key), encoding="utf-8")
 
 
 def comment_text(value, limit):
@@ -668,12 +770,16 @@ def publish(pull, result, focus=""):
         raise ValueError("Review result belongs to a different revision or model.")
     endpoint = f"pulls/{number}"
     focus_key = f" {sha256(focus.encode('utf-8')).hexdigest()}" if focus else ""
-    marker = f"<!-- FIN-747 codex-cli-review {shared_sha()} {base} {head}{focus_key} -->"
+    key = evidence.get("discussion_key")
+    if key is not None and (not isinstance(key, str) or not re.fullmatch(r"[a-f0-9]{64}", key)):
+        raise ValueError("Invalid discussion key.")
+    replies = f" replies={key}" if key else ""
+    marker = f"<!-- FIN-747 codex-cli-review {shared_sha()} {base} {head}{focus_key}{replies} -->"
     if any(
-        entry["user"]["login"] == "github-actions[bot]" and (entry["body"] or "").startswith(marker)
+        (entry.get("user") or {}).get("login") == REVIEW_BOT and (entry["body"] or "").startswith(marker)
         for entry in github(f"{endpoint}/reviews", pages=True)
     ):
-        print("This review is already published for the revision and focus.")
+        print("This review is already published for the revision, focus and discussions.")
         return
     result = evidence["review"]
     files = github(f"{endpoint}/files", pages=True)

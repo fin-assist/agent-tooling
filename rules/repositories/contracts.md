@@ -175,15 +175,16 @@ Test changes to the report with `python3 -m unittest discover -s scripts -p 'tes
 
 ## Writing Go code
 
-- **Repeated literals (FIN-421):** in Go code, all literals used in multiple places must be constants. If a literal is
+- **Repeated literals (FIN-421):** in production Go code, all literals used in multiple places must be constants. If a literal is
   used across layers, place its constant at the domain level; if used only within one layer, place it at that
   layer. This owner rule includes technical values; it is not an exception for config or transport. Domain-level
   constants carry values only and must not import outer-layer behavior. In layered services the domain level is
   `internal/domain`; in a flat library it is the library's model/contract package. If no domain package exists,
   introduce only the concrete value's domain owner when an actual cross-layer use requires it, not an empty
   layer in advance. Different meanings get separate named constants even when their values coincide.
-  Tests keep independent expected constants derived from the contract, not aliases of the production constant,
-  so an accidental production-value change still fails. Generated output is changed through its source.
+  Automated tests may use literals directly, including repeated test data and expected values.
+  Keep expectations independent of production constants so accidental changes still fail the test.
+  Generated output is changed through its source.
   Review applies this rule to new and changed code; it does not demand refactoring unrelated existing
   literals, and the existing codebase is not claimed to satisfy it.
 
@@ -233,9 +234,9 @@ Applies when handwritten Go code in this repository needs to build SQL queries.
 
 ### Go constants (FIN-421)
 
-Check repeated literals and the layer owning each constant: reuse across layers belongs at the domain level;
+Check repeated literals only in production Go code. Reuse across layers belongs at the domain level;
 reuse within one layer belongs in that layer. Check the uses and imports, not just the declaration name.
-Use the domain definition and independent test expectations in Writing Go code above.
+Follow Writing Go code above. Do not request constants for literals in automated tests.
 Do not merge constants of different meanings merely because the values match, or demand unrelated legacy cleanup.
 
 ### Existing mandatory review passes
