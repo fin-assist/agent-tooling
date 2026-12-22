@@ -601,8 +601,14 @@ def discussion_context(pull):
     threads = {}
     partial = len(comments) < pull["review_comments"] if "review_comments" in pull else len(batch) == 100
     for reply in comments.values():
-        root = comments.get(reply.get("in_reply_to_id"))
-        if (not root or root.get("in_reply_to_id") or root["pull_request_review_id"] not in revisions
+        parent = reply.get("in_reply_to_id")
+        if not parent:
+            continue
+        root = comments.get(parent)
+        if not root:
+            partial = True
+            continue
+        if (root.get("in_reply_to_id") or root["pull_request_review_id"] not in revisions
                 or (root.get("user") or {}).get("login") != REVIEW_BOT):
             continue
         if root["id"] not in threads:

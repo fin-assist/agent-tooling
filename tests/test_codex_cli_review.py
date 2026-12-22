@@ -911,6 +911,18 @@ class TestReview(unittest.TestCase):
 
     @patch("codex_cli_review.github")
     @patch("codex_cli_review.subprocess.run")
+    def test_missing_parent_warns_even_when_the_earlier_comment_count_matches(self, run, get):
+        previous, root, reply = self.prior_thread()
+        comments = [reply, *[dict(root, id=i) for i in range(50, 349)]]
+        pull = dict(self.pull, review_comments=300)
+        get.side_effect = [self.files, pull, [previous], comments[:100], comments[100:200], comments[200:]]
+        run.side_effect = self.complete_cli
+        review(pull, self.output)
+        self.assertIn("частично", json.loads(self.output.read_text())["review"]["summary"])
+        self.assertNotIn(reply["body"], json.loads(run.call_args.kwargs["input"])["prompt"])
+
+    @patch("codex_cli_review.github")
+    @patch("codex_cli_review.subprocess.run")
     def test_partial_or_unavailable_history_is_visible_and_keeps_the_complete_diff(self, run, get):
         previous, root, reply = self.prior_thread()
         files, diff = self.diff_of_length(100_000)
