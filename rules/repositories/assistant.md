@@ -280,7 +280,7 @@ all three thresholds. `make cover-combined` asks the tool to merge the existing 
 
 [Local tests and reviewers](../shared.md#local-tests-and-reviewers)
 
-- Append the following review scope to each command. The catalog instructions apply to GitHub Codex only.
+- Append the following scope to the GitHub Codex review request.
 
   ```
   Проведите ревью этого PR по Code Review Rules в AGENTS.md, включая разделы Security и Tests.
@@ -324,7 +324,7 @@ behavior without proposing extra controls.
 
 ### Existing mandatory review passes
 
-Both reviewers apply `Code Review Rules`. Two areas get a
+Apply `Code Review Rules`. Two areas get a
 dedicated pass on every PR: Security and Tests.
 
 ### General

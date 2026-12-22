@@ -209,7 +209,7 @@ Applies when handwritten Go code in this repository needs to build SQL queries.
   mockups/docs, how it was checked. A PR for a single YouTrack issue starts its title with the issue key
   (`FIN-42 Курсор в поиске операций`); a PR for several issues lists all of them in the description, each linked
   (`https://finassist.youtrack.cloud/issue/FIN-<n>`). No issue — no key in the title.
-- Append the following review scope to each command. The catalog instructions apply to GitHub Codex only.
+- Append the following scope to the GitHub Codex review request.
 
   ```
   Проведите ревью этого PR по Code Review Rules в AGENTS.md, включая разделы Security и
@@ -240,7 +240,7 @@ Do not merge constants of different meanings merely because the values match, or
 
 ### Existing mandatory review passes
 
-Both reviewers apply `Code Review Rules`. Two areas get a
+Apply `Code Review Rules`. Two areas get a
 dedicated pass on every PR: Security and Extensibility (below). A contract outlives
 its first implementation: a flaw merged here is copied into the backend and every client.
 

@@ -136,7 +136,7 @@ the PR with why it is needed: every service that imports the library inherits it
 
 ### Existing mandatory review passes
 
-Both reviewers apply `Code Review Rules`. Three areas get a
+Apply `Code Review Rules`. Three areas get a
 dedicated pass on every PR: Security, Tests and Compatibility. A flaw here is copied into every service that
 updates the library.
 
