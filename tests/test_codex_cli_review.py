@@ -907,19 +907,20 @@ class TestReview(unittest.TestCase):
         thread = json.loads(history)[0]
         self.assertTrue(thread["finding"].endswith("…"))
         self.assertTrue(thread["replies"][0]["body"].startswith("Recent reply"))
-        self.assertIn("частично", json.loads(self.output.read_text())["review"]["summary"])
+        self.assertIn("неполной", json.loads(self.output.read_text())["review"]["summary"])
 
     @patch("codex_cli_review.github")
     @patch("codex_cli_review.subprocess.run")
-    def test_missing_parent_warns_even_when_the_earlier_comment_count_matches(self, run, get):
+    def test_full_window_or_missing_parent_warns_even_when_the_earlier_count_matches(self, run, get):
         previous, root, reply = self.prior_thread()
-        comments = [reply, *[dict(root, id=i) for i in range(50, 349)]]
-        pull = dict(self.pull, review_comments=300)
-        get.side_effect = [self.files, pull, [previous], comments[:100], comments[100:200], comments[200:]]
         run.side_effect = self.complete_cli
-        review(pull, self.output)
-        self.assertIn("частично", json.loads(self.output.read_text())["review"]["summary"])
-        self.assertNotIn(reply["body"], json.loads(run.call_args.kwargs["input"])["prompt"])
+        for comments in ([reply], [dict(root, id=i) for i in range(50, 350)]):
+            pull = dict(self.pull, review_comments=len(comments))
+            pages = [comments[i:i + 100] for i in range(0, len(comments), 100)]
+            get.side_effect = [self.files, pull, [previous], *pages]
+            review(pull, self.output)
+            self.assertIn("неполной", json.loads(self.output.read_text())["review"]["summary"])
+            self.assertNotIn(reply["body"], json.loads(run.call_args.kwargs["input"])["prompt"])
 
     @patch("codex_cli_review.github")
     @patch("codex_cli_review.subprocess.run")
@@ -929,7 +930,7 @@ class TestReview(unittest.TestCase):
         replies = [dict(reply, id=i, body=str(i) + "я" * 20_000) for i in range(39, 30, -1)]
         pull = dict(self.pull, review_comments=10)
         run.side_effect = self.complete_cli
-        for data, warning in (([root, *replies], "частично"), (subprocess.TimeoutExpired("gh", 60), "недоступна")):
+        for data, warning in (([root, *replies], "неполной"), (subprocess.TimeoutExpired("gh", 60), "недоступна")):
             get.side_effect = [files, pull, [previous], data]
             with patch("builtins.print") as log:
                 review(pull, self.output)

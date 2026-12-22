@@ -599,7 +599,7 @@ def discussion_context(pull):
         return "[]", "История ответов на замечания недоступна."
 
     threads = {}
-    partial = len(comments) < pull["review_comments"] if "review_comments" in pull else len(batch) == 100
+    partial = len(batch) == 100 or len(comments) < pull.get("review_comments", 0)
     for reply in comments.values():
         parent = reply.get("in_reply_to_id")
         if not parent:
@@ -629,7 +629,7 @@ def discussion_context(pull):
                 del threads[root["id"]]
             partial = True
             break
-    warning = "История ответов на замечания передана частично." if partial else ""
+    warning = "История ответов на замечания может быть неполной." if partial else ""
     return json.dumps(list(threads.values()), ensure_ascii=False), warning
 
 
