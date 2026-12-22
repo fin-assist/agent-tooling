@@ -23,7 +23,7 @@ timeout and do not deploy, merge, or change repository protections without
 explicit authorization from the owner.
 
 Use topic branches from `main`. Write the PR title and description in Russian
-and link the FIN issue. Use the following review scope for both requests.
+and link the FIN issue. Use the following review scope for the GitHub Codex request.
 
 ```text
 Проведите ревью по Code Review Rules в AGENTS.md. Для GitHub Codex выберите профили

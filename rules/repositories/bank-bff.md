@@ -141,7 +141,7 @@ Branch from fetched main, PR to main. Titles/descriptions are Russian and refere
 Run make lint and the affected tests with a process timeout. CI enforces independent coverage gates. Toolchain comes
 from go.mod; GOTOOLCHAIN=auto downloads it. Python workflow tests require Node.js20+ in PATH.
 No UI test execution is authorized.
-Before review, make separate Security and Tests passes. Use this scope for both requests:
+Before review, make separate Security and Tests passes. Use this scope for the GitHub Codex request:
 
 Проведите ревью этого PR по Code Review Rules в AGENTS.md, включая Security и Tests.
   Для GitHub Codex перед содержательной проверкой выберите минимальный набор навыков из https://github.com/fin-assist/agent-tooling/blob/main/skills/repositories.md,

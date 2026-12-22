@@ -33,12 +33,12 @@ No deploy, data deletion, version tags, branch-protection changes or merge witho
 Branch tooling/… or fix/… from main, PR to main. PR text is Russian, references FIN task.
 Review Security and Tests separately.
 
-Review scope for both commands (repository skill selection applies to GitHub Codex only):
+Review scope for GitHub Codex:
 
 ```text
 Проведите ревью по Code Review Rules в AGENTS.md, включая существующие обязательные проходы.
   Для GitHub Codex перед содержательной проверкой выберите минимальный набор навыков из https://github.com/fin-assist/agent-tooling/blob/main/skills/repositories.md.
-  Для GitHub Codex прочитайте выбранные SKILL.md из той же ревизии agent-tooling. Для OpenAI Review используйте навыки на Mac.
+  Прочитайте выбранные SKILL.md из той же ревизии agent-tooling.
   В сводке укажите названия применённых навыков, если применяли их; отсутствие навыка не отменяет обязательных проходов.
 Замечания — на русском, inline на изменённых строках.
 Не придирайтесь к стилю и выбору имён. Замечания к формулировкам в документации

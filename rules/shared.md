@@ -53,8 +53,8 @@ As the code author, evaluate each comment independently.
 
 ### Review skill selection
 
-OpenAI Review uses only trusted skills installed on the Mac. It chooses the relevant skills locally and
-applies all mandatory base checks. The repository catalog and skill revision instructions below apply
+For a manual OpenAI Review, use only trusted skills installed on the Mac. Select skills locally and
+apply all mandatory base checks. The repository catalog and skill revision instructions below apply
 to reviewers using repository skills, including GitHub Codex.
 
 Before substantive review, map the diff to its domains and read the smallest sufficient set of available
@@ -100,8 +100,9 @@ Apply these checks independently of skills (FIN-421).
   count a review or no-issues summary for this head, or a thumbs-up from `chatgpt-codex-connector[bot]`
   on the latest request for this head. A running job or eyes do not count.
   With no result, repeat only the Codex request every 5 minutes until a result, an explicit error or an owner stop.
-- After pushing review fixes to the same branch, request both reviews on the new head.
-  Report outstanding checks and any missing review. Only the owner merges.
+- After pushing review fixes to the same branch, request only GitHub Codex on the new head without waiting for CI.
+  Verify the Codex response against that head and resolve all findings. Report outstanding checks and
+  any missing Codex response. Only the owner merges.
 
 # PostgreSQL review
 
@@ -324,7 +325,7 @@ is added to the template, and N/A is never reported as 100% coverage.
 
 # Go library review requests
 
-- Append the following review scope to each command. The catalog instructions apply to GitHub Codex only.
+- Append the following scope to the GitHub Codex review request.
 
   ```
   Проведите ревью этого PR по Code Review Rules в AGENTS.md, включая разделы Security, Tests и
@@ -488,7 +489,7 @@ Priorities when they pull apart, in this order:
 
 # Go service review requests
 
-- Append the following review scope to each command. The catalog instructions apply to GitHub Codex only.
+- Append the following scope to the GitHub Codex review request.
 
   ```
   Проведите ревью этого PR по Code Review Rules в AGENTS.md, включая разделы Security и Tests.
@@ -531,12 +532,11 @@ coverage/security gate. See `docs/shared-service-ci.md`; common regressions live
 - Before pushing, run locally only the tests that the changes could affect, including callers and downstream
   behavior. Use the existing test commands with package, suite or case filters. If no tests apply, explain why
   in the PR. Report what ran and any gaps. Keep all required CI checks and coverage thresholds unchanged.
-- For non-release PRs, request both reviews after the planned changes are pushed. The owner posts two separate
-  new PR comments in Russian. Start the first with `@codex review` and the second with `@openai-review`.
-  Include the same review scope and current head SHA in each. Never combine commands or repeat them in replies.
-  The second command requires the caller on protected `main` and an open same-repository PR. It uses installed
-  skills on the Mac. GitHub Codex follows the central skill map. Skip both requests for release PRs.
+- For non-release PRs, request only GitHub Codex after pushing the planned changes. Post one new PR comment
+  in Russian on behalf of the owner, starting with `@codex review`. Include the current head SHA, mandatory
+  passes and repository-specific focus. Never repeat the command in replies. Skip review requests for release PRs.
+- The owner can manually request OpenAI Review with a separate `@openai-review` comment. Do not request it
+  automatically or wait for it to complete the PR review cycle. It cannot replace GitHub Codex.
 - When processing feedback, follow [Handling review feedback](#handling-review-feedback)
   even when a process skill directs you to implement every comment.
-- For non-release PRs check both results against the current head. Report an unavailable reviewer or a failed run explicitly.
-  If OpenAI Review is silent for 15 minutes, report it in the PR and to the owner. Silence is not approval.
+- Report an unavailable GitHub Codex integration or a failed review explicitly. Silence is not approval.
