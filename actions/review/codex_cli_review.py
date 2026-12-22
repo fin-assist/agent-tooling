@@ -35,6 +35,7 @@ RELEASE_RULES_PATH = "docs/releasing.md"
 MAX_BLOB_BYTES = 256_000
 MAX_DIFF_LENGTH = 100_000
 MAX_DISCUSSION_LENGTH = 16_000
+MAX_COMMENT_PAGES = 3
 MAX_EXCLUDED_LENGTH = 8_000
 REVIEW_BOT = "github-actions[bot]"
 REVIEW_MARKER = re.compile(
@@ -569,6 +570,13 @@ def excluded_patches(files):
     return "[" + ", ".join(entries) + "]"
 
 
+def discussion_text(body, limit=None):
+    text = body[:limit]
+    while len(json.dumps(text, ensure_ascii=False)) > MAX_DISCUSSION_LENGTH // 3:
+        text = text[:len(text) // 2]
+    return text if text == body else text + "…"
+
+
 def discussion_context(pull):
     if pull.get("review_comments") == 0:
         return "[]", ""
@@ -581,34 +589,34 @@ def discussion_context(pull):
                 revisions[review["id"]] = marker[1]
         if not revisions:
             return "[]", ""
-        comments = github(f"{endpoint}/comments", pages=True)
+        comments = {}
+        for page in range(1, MAX_COMMENT_PAGES + 1):
+            batch = github(f"{endpoint}/comments?sort=created&direction=desc&per_page=100&page={page}")
+            comments.update((comment["id"], comment) for comment in batch)
+            if len(batch) < 100:
+                break
     except (subprocess.SubprocessError, OSError, ValueError):
         return "[]", "История ответов на замечания недоступна."
 
-    roots = {c["id"]: c for c in comments if not c.get("in_reply_to_id")
-             and c["pull_request_review_id"] in revisions and (c.get("user") or {}).get("login") == REVIEW_BOT}
     threads = {}
-    partial = len(comments) < pull.get("review_comments", 0)
-    for reply in sorted(comments, key=lambda c: c["id"], reverse=True):
-        root = roots.get(reply.get("in_reply_to_id"))
-        if not root:
+    partial = len(comments) < pull["review_comments"] if "review_comments" in pull else len(batch) == 100
+    for reply in sorted(comments.values(), key=lambda c: c["id"], reverse=True):
+        root = comments.get(reply.get("in_reply_to_id"))
+        if (not root or root.get("in_reply_to_id") or root["pull_request_review_id"] not in revisions
+                or (root.get("user") or {}).get("login") != REVIEW_BOT):
             continue
         if root["id"] not in threads:
+            finding = discussion_text(root["body"])
+            partial |= finding != root["body"]
             threads[root["id"]] = {
                 "revision": revisions[root["pull_request_review_id"]], "path": root["path"],
-                "line": root.get("original_line") or root.get("line"), "finding": root["body"],
+                "line": root.get("original_line") or root.get("line"), "finding": finding,
                 "replies": [],
             }
         replies = threads[root["id"]]["replies"]
-        body = reply["body"]
-        # Bound even the most recent reply after JSON escaping.
-        shortened = body[:MAX_DETAIL_LENGTH]
-        while len(json.dumps(shortened, ensure_ascii=False)) > MAX_DISCUSSION_LENGTH // 2:
-            shortened = shortened[:len(shortened) // 2]
-        if shortened != body:
-            shortened += "…"
-            partial = True
-        replies.append({"id": reply["id"], "author": (reply.get("user") or {}).get("login"), "body": shortened})
+        body = discussion_text(reply["body"], MAX_DETAIL_LENGTH)
+        partial |= body != reply["body"]
+        replies.append({"id": reply["id"], "author": (reply.get("user") or {}).get("login"), "body": body})
         if len(json.dumps(list(threads.values()), ensure_ascii=False)) > MAX_DISCUSSION_LENGTH:
             replies.pop()
             if not replies:
@@ -711,7 +719,7 @@ def review(pull, output, focus=""):
     report = response["review"]
     if warning and report["summary"].strip():
         report["summary"] = warning + "\n\n" + report["summary"]
-    key = sha256((warning + discussions).encode()).hexdigest() if warning or discussions != "[]" else None
+    key = sha256(discussions.encode()).hexdigest() if discussions != "[]" else None
     output.write_text(result_evidence(pull, report, model, key), encoding="utf-8")
 
 

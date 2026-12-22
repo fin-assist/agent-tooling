@@ -845,7 +845,8 @@ class TestReview(unittest.TestCase):
         run.side_effect = self.complete_cli
         review(pull, self.output)
         self.assertEqual(get.call_args_list[-2:], [
-            call("pulls/417/reviews", pages=True), call("pulls/417/comments", pages=True)])
+            call("pulls/417/reviews", pages=True),
+            call("pulls/417/comments?sort=created&direction=desc&per_page=100&page=1")])
         prompt = json.loads(run.call_args.kwargs["input"])["prompt"]
         history = json.loads(prompt.split("Previous review discussions")[1].splitlines()[1])
         self.assertEqual(history, [{"revision": "d" * 40, "path": "old.go", "line": 8,
@@ -887,6 +888,29 @@ class TestReview(unittest.TestCase):
 
     @patch("codex_cli_review.github")
     @patch("codex_cli_review.subprocess.run")
+    def test_bounds_comment_pages_and_keeps_recent_reply_with_escaped_finding(self, run, get):
+        previous, root, reply = self.prior_thread()
+        root["body"] = "\x01" * 4000
+        reply["body"] = "Recent reply" + "\x02" * 4000
+        other = [dict(root, id=i, pull_request_review_id=12) for i in range(50, 350)]
+        pull = dict(self.pull, review_comments=302)
+        get.side_effect = [self.files, pull, [previous], [reply, *other[:99]],
+                           [root, *other[99:198]], other[198:298]]
+        run.side_effect = self.complete_cli
+        review(pull, self.output)
+        self.assertEqual(get.call_args_list[-3:], [
+            call(f"pulls/417/comments?sort=created&direction=desc&per_page=100&page={page}")
+            for page in (1, 2, 3)])
+        prompt = json.loads(run.call_args.kwargs["input"])["prompt"]
+        history = prompt.split("Previous review discussions")[1].splitlines()[1]
+        self.assertLessEqual(len(history), 16_000)
+        thread = json.loads(history)[0]
+        self.assertTrue(thread["finding"].endswith("…"))
+        self.assertTrue(thread["replies"][0]["body"].startswith("Recent reply"))
+        self.assertIn("частично", json.loads(self.output.read_text())["review"]["summary"])
+
+    @patch("codex_cli_review.github")
+    @patch("codex_cli_review.subprocess.run")
     def test_partial_or_unavailable_history_is_visible_and_keeps_the_complete_diff(self, run, get):
         previous, root, reply = self.prior_thread()
         files, diff = self.diff_of_length(100_000)
@@ -901,6 +925,8 @@ class TestReview(unittest.TestCase):
             self.assertLessEqual(len(history), 16_000)
             if isinstance(data, list):
                 self.assertEqual(json.loads(history)[0]["replies"][0]["id"], 39)
+            else:
+                self.assertNotIn("discussion_key", json.loads(self.output.read_text()))
             self.assertIn(diff, prompt)
             self.assertIn(warning, json.loads(self.output.read_text())["review"]["summary"])
 

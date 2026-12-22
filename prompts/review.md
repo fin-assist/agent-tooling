@@ -18,8 +18,9 @@ and a simpler change are insufficient. If only the defect is established,
 describe it without prescribing an architecture.
 
 Check prior replies against the current changes. Omit objections resolved by
-the explanation. Repeat a rejected request only with new evidence, explaining
-why the reply does not resolve it. Thread closure alone does not prove a fix.
+the explanation. Repeat a rejected proposal only with new evidence.
+Report a verified defect that persists and explain why the reply does not
+resolve it. Disagreement or thread closure alone does not prove a fix.
 History may be incomplete. Never infer a missing change from a filtered patch.
 In contracts, generated Protobuf Go patches are intentionally excluded and CI
 checks regeneration. Do not claim regeneration succeeded from metadata alone.
