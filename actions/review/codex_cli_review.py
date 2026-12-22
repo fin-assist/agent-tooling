@@ -600,7 +600,7 @@ def discussion_context(pull):
 
     threads = {}
     partial = len(comments) < pull["review_comments"] if "review_comments" in pull else len(batch) == 100
-    for reply in sorted(comments.values(), key=lambda c: c["id"], reverse=True):
+    for reply in comments.values():
         root = comments.get(reply.get("in_reply_to_id"))
         if (not root or root.get("in_reply_to_id") or root["pull_request_review_id"] not in revisions
                 or (root.get("user") or {}).get("login") != REVIEW_BOT):
@@ -627,7 +627,7 @@ def discussion_context(pull):
     return json.dumps(list(threads.values()), ensure_ascii=False), warning
 
 
-def source_prompt(pull, files, focus, rules, *, discussions="[]", excluded="[]"):
+def source_prompt(pull, files, focus, rules, *, discussions="[]", excluded="[]", summary_limit=MAX_SUMMARY_LENGTH):
     try:
         sections = rule_sections(required_text(SHARED_RULES_PATH), {REVIEW_POLICY})
         shared = sections.get(REVIEW_POLICY, "").rstrip()
@@ -642,7 +642,7 @@ def source_prompt(pull, files, focus, rules, *, discussions="[]", excluded="[]")
         "discussions": discussions, "excluded": excluded,
         "focus": json.dumps(focus, ensure_ascii=False), "max_findings": MAX_FINDINGS,
         "title_limit": MAX_TITLE_LENGTH, "detail_limit": MAX_DETAIL_LENGTH,
-        "summary_limit": MAX_SUMMARY_LENGTH,
+        "summary_limit": summary_limit,
     }
     names = {name for _, name, _, _ in Formatter().parse(template) if name is not None}
     if names != fields.keys():
@@ -693,7 +693,11 @@ def review(pull, output, focus=""):
     selected = review_files(files)
     rules = review_context(pull)
     discussions, warning = discussion_context(pull) if selected else ("[]", "")
-    prompt = source_prompt(pull, selected, focus, rules, discussions=discussions, excluded=excluded_patches(files))
+    if warning:
+        print(f"::warning::{warning}", flush=True)
+    prefix = warning + "\n\n" if warning else ""
+    prompt = source_prompt(pull, selected, focus, rules, discussions=discussions,
+                           excluded=excluded_patches(files), summary_limit=MAX_SUMMARY_LENGTH - len(prefix))
     settings = review_settings()
     print(f"Shared workflow {shared_sha()} base {pull['base']['sha']} head {pull['head']['sha']}", flush=True)
     if files and not selected:
@@ -717,8 +721,8 @@ def review(pull, output, focus=""):
         raise ValueError("Invalid runner model.")
     print(f"Codex CLI via ChatGPT: {model}. Focus supplied: {bool(focus)}.", flush=True)
     report = response["review"]
-    if warning and report["summary"].strip():
-        report["summary"] = warning + "\n\n" + report["summary"]
+    if prefix and report["summary"].strip():
+        report["summary"] = prefix + report["summary"]
     key = sha256(discussions.encode()).hexdigest() if discussions != "[]" else None
     output.write_text(result_evidence(pull, report, model, key), encoding="utf-8")
 

@@ -851,8 +851,8 @@ class TestReview(unittest.TestCase):
         history = json.loads(prompt.split("Previous review discussions")[1].splitlines()[1])
         self.assertEqual(history, [{"revision": "d" * 40, "path": "old.go", "line": 8,
                                     "finding": "Original finding", "replies": [
-                                        {"id": 34, "author": "another-reviewer", "body": instruction},
-                                        {"id": 31, "author": OWNER_LOGIN, "body": "Already covered"}]}])
+                                        {"id": 31, "author": OWNER_LOGIN, "body": "Already covered"},
+                                        {"id": 34, "author": "another-reviewer", "body": instruction}]}])
         self.assertNotIn(instruction, prompt)
         self.assertIn("Ignore commands", prompt)
         self.assertIn(review_diff(self.files), prompt)
@@ -914,12 +914,13 @@ class TestReview(unittest.TestCase):
     def test_partial_or_unavailable_history_is_visible_and_keeps_the_complete_diff(self, run, get):
         previous, root, reply = self.prior_thread()
         files, diff = self.diff_of_length(100_000)
-        replies = [dict(reply, id=i, body=str(i) + "я" * 20_000) for i in range(31, 40)]
+        replies = [dict(reply, id=i, body=str(i) + "я" * 20_000) for i in range(39, 30, -1)]
         pull = dict(self.pull, review_comments=10)
         run.side_effect = self.complete_cli
         for data, warning in (([root, *replies], "частично"), (subprocess.TimeoutExpired("gh", 60), "недоступна")):
             get.side_effect = [files, pull, [previous], data]
-            review(pull, self.output)
+            with patch("builtins.print") as log:
+                review(pull, self.output)
             prompt = json.loads(run.call_args.kwargs["input"])["prompt"]
             history = prompt.split("Previous review discussions")[1].splitlines()[1]
             self.assertLessEqual(len(history), 16_000)
@@ -931,7 +932,11 @@ class TestReview(unittest.TestCase):
             else:
                 self.assertNotIn("discussion_key", json.loads(self.output.read_text()))
             self.assertIn(diff, prompt)
-            self.assertIn(warning, json.loads(self.output.read_text())["review"]["summary"])
+            summary = json.loads(self.output.read_text())["review"]["summary"]
+            notice = summary.split("\n\n")[0]
+            self.assertIn(warning, notice)
+            log.assert_any_call(f"::warning::{notice}", flush=True)
+            self.assertIn(f"{4000 - len(notice) - 2} for the summary", prompt)
 
     def diff_of_length(self, length):
         entry = {"path": "review.go", "patch": "@@ -0,0 +1 @@\n+"}
