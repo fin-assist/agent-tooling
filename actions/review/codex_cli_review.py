@@ -574,7 +574,7 @@ def discussion_text(body, limit=None):
     text = body[:limit]
     while len(json.dumps(text, ensure_ascii=False)) > MAX_DISCUSSION_LENGTH // 3:
         text = text[:len(text) // 2]
-    return text if text == body else text + "…"
+    return text if text == body else text[:-1] + "…"
 
 
 def discussion_context(pull):

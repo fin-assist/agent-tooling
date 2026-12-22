@@ -924,7 +924,10 @@ class TestReview(unittest.TestCase):
             history = prompt.split("Previous review discussions")[1].splitlines()[1]
             self.assertLessEqual(len(history), 16_000)
             if isinstance(data, list):
-                self.assertEqual(json.loads(history)[0]["replies"][0]["id"], 39)
+                latest = json.loads(history)[0]["replies"][0]
+                self.assertEqual(latest["id"], 39)
+                self.assertEqual(len(latest["body"]), 4_000)
+                self.assertTrue(latest["body"].endswith("…"))
             else:
                 self.assertNotIn("discussion_key", json.loads(self.output.read_text()))
             self.assertIn(diff, prompt)
