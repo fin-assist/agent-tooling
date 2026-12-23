@@ -10,7 +10,7 @@ This repository owns reusable Go CI, lint profiles and their regression tests. I
 - Work on a tooling branch from main; PRs target main and reference their FIN issue.
 - Commit messages and code/comments are English; PR title/body and review findings are Russian.
 - Read README and docs/shared-go-ci.md before changing policy.
-- Every test/process must have a real timeout. Never run UI tests or create tags.
+- Wait for local checks to finish without adding an external timeout. Never run UI tests or create tags.
 - FIN-516 Go consumers track protected go-ci main. Preserve SHA identity per CI attempt and matching
   prepared inputs. FIN-648 moves contracts and infra to the same protected branch. Preserve immutable
   pins and grouped Renovate updates for remaining pinned callers.
@@ -26,7 +26,7 @@ This repository owns reusable Go CI, lint profiles and their regression tests. I
 - Ordinary source PRs require owner authorization to merge. Do not change protections or secrets.
 - Include Security and Tests in the GitHub Codex request. Do not wait for CI before requesting re-review after a fix.
 - FIN-456 owns one shared Renovate controller/regression suite in `common/renovate/`; `.github/renovate-policy.json`,
-  `renovate-base.json` remain caller data. See `docs/shared-renovate.md` and `docs/renovate-policy.md`. Run affected policy tests with a process timeout.
+  `renovate-base.json` remain caller data. See `docs/shared-renovate.md` and `docs/renovate-policy.md`. Run affected policy tests.
   `shared-source` remains required alongside both policy checks. Go compiler/toolchain updates, including
   mixed PRs and `uses-with` Go versions, are manual. Bootstrap, protections and activation are separate
   owner operations; disabled controller code must not read credentials, files or GitHub APIs.

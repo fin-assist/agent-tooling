@@ -119,7 +119,7 @@ kin-openapi, success and every contract error, authentication, idempotency, head
 applicable. Peer services use transport fixtures on bufconn, not mocked generated clients.
 
 FIN-238: each of unit/integration/API independently requires >=80% statements of the same whole
-production module, using pinned go-test-coverage v2.23.0 with agreed 79.95% -> 80.0% rounding.
+production module, using the CI-pinned `go-test-coverage` with agreed 79.95% -> 80.0% rounding.
 No excluded packages/helpers/generated files for percentages. Combined is informational only.
 Test names start TestUnit…, TestIntegration… or TestAPI… (fuzz targets FuzzUnit… etc.); make test-names
 checks race-enabled Test/Fuzz/Example inventory before each collector and rejects Example (FIN-290).
@@ -138,7 +138,7 @@ PostgreSQL18 for integration/API tests and must not turn missing dependencies in
 [Local tests and reviewers](../shared.md#local-tests-and-reviewers)
 
 Branch from fetched main, PR to main. Titles/descriptions are Russian and reference the FIN issue.
-Run make lint and the affected tests with a process timeout. CI enforces independent coverage gates. Toolchain comes
+Run `make lint` and the affected tests. CI enforces independent coverage gates. Toolchain comes
 from go.mod; GOTOOLCHAIN=auto downloads it. Python workflow tests require Node.js20+ in PATH.
 No UI test execution is authorized.
 Before review, make separate Security and Tests passes. Use this scope for the GitHub Codex request:

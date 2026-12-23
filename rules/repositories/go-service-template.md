@@ -97,7 +97,6 @@ the PR with why it is needed.
   toolchain downloaded by `GOTOOLCHAIN` lacks ("no such tool covdata"): build it once with
   `T=$(go env GOTOOLDIR); chmod u+w "$T"; go build -o "$T/covdata" cmd/covdata`.
 - The image needs Docker; without it say in the PR that the image was built only by the CI job `image`.
-- Every test or lint run gets a timeout (`timeout 600 make test` or the tool's own): a hung run blocks the session.
 - A local `serve` for a smoke check: `ENV=dev AUTH_MODE=insecure-dev SERVICE_NAME=service DB_PRIMARY_DSN=… make run`;
   `/readyz` on `HTTP_ADDR` answers when the database does.
 
@@ -196,7 +195,8 @@ Every change comes with its automated tests in the same PR — not in a follow-u
 
 - **Unit tests — all new code.** Every new or changed function or method with logic (domain rules, usecases,
   mappers, validation, config, helpers, interceptors) has unit tests in its package: no database, no network, fakes
-  of the interfaces the code declares; the main path and every branch and error the code handles.
+  of the interfaces the code declares. Cover the main path and branches whose behavior is not verified
+  by other tests. Errors already covered by integration or API tests need no duplicate unit test.
 - **Integration tests — all new functionality.** Every new or changed behaviour is tested against its real
   dependencies: repositories, migrations, transactions and locks against PostgreSQL (service internal/testdb
   selecting PG18, public migratetest.DSN(t, adminDSN) creating a database), not mocks of pgx — the SQL itself is what is tested; clients of other services against a fake gRPC server on bufconn
@@ -226,7 +226,7 @@ Also:
 - Tests assert behaviour; a test that only executes lines or asserts on a fake it set up itself is not coverage.
   Run with `-race`; no sleeps for synchronisation — wait on a channel or a condition with a deadline.
 - Each suite independently requires at least 80% Go statements of the entire module (FIN-238), checked by
-  pinned `go-test-coverage v2.23.0`. The owner's accepted rounding permits 79.95% to display/pass as 80.0%.
+  the CI-pinned `go-test-coverage`. The owner's accepted rounding permits 79.95% to display/pass as 80.0%.
   Unit, integration and API instrument the identical `./...`, including generated code and `.go` test helpers;
   no exclusions or coverage-ignore annotations. Combined is an informational union, never a substitute.
 - A fresh template without service SQL still runs its migration test on PostgreSQL: assert clean version zero and no application tables, rather than skipping or adding dummy SQL. Nonempty service/library runner fixtures retain their up/down/up integration coverage.
@@ -339,8 +339,9 @@ each behaviour the PR adds or changes:
    `UNAVAILABLE`, a database error, a cancelled context or an expired deadline); boundary values (zero, negative and
    very large amounts, dates at day, month and year boundaries, time zones, empty and maximal lists, long texts);
    repeated and concurrent calls (an idempotent retry with the same key, two writers at once); a deleted user.
-2. Map each case to the test that covers it and check all three levels of Tests above: new code without a unit test,
-   new functionality without an integration test or without an API test is a finding.
+2. Map each case to the test that covers it. Check the three required levels for their distinct responsibilities.
+   Report missing unit coverage of new logic, integration coverage of real dependencies or API coverage of the
+   public contract. An error already verified at the appropriate level need not be repeated at another level.
 3. Post a finding for an uncovered case only when it is reachable in the changed code and its behaviour is added or
    changed by the PR; name the concrete case and the layer that should cover it. The list in step 1 is a prompt, not
    a checklist to report item by item; a case not worth a test is fine when the PR says why.

@@ -44,7 +44,6 @@ The module has no PostgreSQL helper or SQL. Existing Python CI/release/coverage 
   automemlimit; versions in the script or from `go.mod`), so it needs the module proxy.
 - `make cover` needs the `covdata` tool, which a toolchain downloaded by `GOTOOLCHAIN` lacks ("no such tool
   covdata"): build it once with `T=$(go env GOTOOLDIR); chmod u+w "$T"; go build -o "$T/covdata" cmd/covdata`.
-- Every test or lint run gets a timeout (`timeout 600 make test` or the tool's own): a hung run blocks the session.
 - To try the library in a service before a release: `go mod edit -replace github.com/fin-assist/go-<name>=../go-<name>`
   in a local clone of the service. A `replace` never lands in a service PR.
 
