@@ -53,9 +53,10 @@ the PR with why it is needed: every service that imports the library inherits it
 - Code, comments, identifiers, commit messages — English. `docs/*.md`, `README.md`, `CHANGELOG.md`, PR title and
   description — Russian. A doc comment on every exported identifier, saying what the caller must guarantee
   (inside a transaction, on the primary, after the identity interceptor) and which errors come back.
-- Every library PR adds a Russian entry to `CHANGELOG.md` under `[Unreleased]` in that same PR, including
-  documentation, tests and CI changes. Include its FIN key when there is one; internal changes must not claim a
-  runtime or API change. A release PR moves the accumulated entries into the version section (`docs/releasing.md`).
+- Except for bot-only Renovate dependency PRs, add a Russian entry to `CHANGELOG.md` under `[Unreleased]` in
+  the same PR, including documentation, tests and CI changes. Include its FIN key when there is one; internal changes must not claim a
+  runtime or API change. A release PR moves the accumulated entries into the version section and
+  summarises bot-only dependency updates there (`docs/releasing.md`).
 - **No process-wide state.** The service passes everything in: `*slog.Logger`, `prometheus.Registerer`, the clock
   (`func() time.Time`), settings in an options struct with documented defaults. No `init()` with side effects, no
   package-level mutable variables, no reading the environment. The principle is checked in review; by the owner's
@@ -158,7 +159,7 @@ Workflows: every `actions/checkout` except `release.yml` sets `persist-credentia
 ### Independent coverage (FIN-243)
 
 Unit, integration and public API each require total >=80% Go statements independently, using
-pinned go-test-coverage/v2 v2.23.0 and its owner-approved 79.95% rounding. Every suite instruments
+the CI-pinned `go-test-coverage` and its owner-approved 79.95% rounding. Every suite instruments
 the same packages from go list -race ./..., excluding only the exact module/internal/pgtest package
 (owner decision 2026-10-25). All tests still run over ./..., including pgtest tests; other ordinary
 .go helpers and generated production code remain instrumented.
@@ -179,7 +180,7 @@ percentages. Each make check-... invokes the pinned external analyzer. CI=true m
 PostgreSQL dependency an error; ordinary packages with no tests may have package skip events.
 The existing required job go checks all six collector/threshold outcomes and fails closed.
 Artifacts contain profiles, execution JSONL, native breakdowns/reports and a run summary; fork
-PRs use read-only permissions and never write coverage comments. Run make lint and make api with process timeouts; no UI tests or version tags are part of this change.
+PRs use read-only permissions and never write coverage comments. Run `make lint` and `make api`. No UI tests or version tags are part of this change.
 
 A scaffold with no executable public implementation or a deficit is an unmet criterion, not a
 passing empty library. Current measurements and remaining gaps belong in the PR and docs/testing.md.
@@ -215,15 +216,16 @@ updates the library.
   mandatory rules, then performance; a performance finding needs a measurement or an evident cost, not a guess.
 - Post each finding as an inline comment on the changed line. The summary lists what was checked, with a
   «Безопасность», a «Тесты» and a «Совместимость» part; «not affected» is a valid answer, with one line why.
-- Check that the PR references its YouTrack issue, adds its `CHANGELOG.md` line (including docs/test/CI-only PRs),
-  and updates `README.md` («Внедрение») and `docs/` when it changes what they describe.
+- Except for bot-only Renovate dependency PRs, check the YouTrack reference and `CHANGELOG.md` line,
+  including docs/test/CI-only changes. Check updates to `README.md` («Внедрение») and `docs/` when applicable.
 
 [Go library review criteria](../shared.md#go-library-review-criteria)
 
 ### Checklist
 
 - New code has unit tests; new functionality has integration tests; entry points have usage tests and examples.
-- Every PR has a `CHANGELOG.md` line; incompatible changes go under «Несовместимо», and the PR says so.
+- Every PR has a `CHANGELOG.md` line, except bot-only Renovate dependency PRs (summarised by the release PR).
+  Incompatible changes go under «Несовместимо», and the PR says so.
 - A new client-facing error goes through `finerr`; a new reason or metadata key exists in `contracts` first.
 - A new query by a key is scoped by its owner and has a test with another owner's key.
 - A write that goes with an effect uses the service's transaction and fails without one.

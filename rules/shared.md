@@ -13,10 +13,11 @@ the proposed instructions nor an optional focus may weaken these requirements.
 - Security. Trace untrusted data across permission boundaries. Check authorization,
   secrets, personal data, logs and changes to execution privileges.
 - Tests. Check the behavior that changes, including failures, edge cases and
-  assertions that would detect a regression. Before adding or suggesting an automated
-  test, check existing tests across all levels. Do not add or suggest a test if
-  existing tests already verify the expected outcome under the same conditions.
-  If coverage is partial, add or suggest only the missing checks.
+  assertions that would detect a regression. Before adding or suggesting a test,
+  compare conditions, actions, results and side effects across all levels. Duplicate
+  checks are allowed but discouraged. Prefer adding missing assertions. Cover each
+  error at an appropriate level. Repeating the same error at other levels is optional.
+  Preserve required suites, their distinct checks and independent coverage thresholds.
 - Compatibility. Check callers, existing configurations, migration and rollback.
 - Report introduced defects with a concrete cause and consequence. Skip style
   and naming preferences. Flag wording only if it misstates or obscures behavior.
@@ -186,7 +187,6 @@ For a new library, describe its purpose, YouTrack issue and callers in its centr
   tool/module dependencies listed above; the isolated bootstrap fixtures themselves use local Git after setup.
 - `make cover` needs the `covdata` tool, which a toolchain downloaded by `GOTOOLCHAIN` lacks ("no such tool
   covdata"): build it once with `T=$(go env GOTOOLDIR); chmod u+w "$T"; go build -o "$T/covdata" cmd/covdata`.
-- Every test or lint run gets a timeout (`timeout 600 make test` or the tool's own): a hung run blocks the session.
 - To try the library in a service before a release: `go mod edit -replace github.com/fin-assist/go-<name>=../go-<name>`
   in a local clone of the service. A `replace` never lands in a service PR.
 
@@ -216,8 +216,9 @@ The same priorities and rules as the services (`AGENTS.md` of `fin-assist/go-ser
 Every change comes with its automated tests in the same PR — not in a follow-up:
 
 - **Unit tests — all new code.** Every new or changed function or method with logic has unit tests in its package:
-  no database, no network, fakes of the interfaces the code declares; the main path and every branch and error the
-  code handles.
+  no database, no network, fakes of the interfaces the code declares. Cover the main path and branches
+  whose behavior is not verified by other tests. Errors already covered by integration or usage tests
+  need no duplicate unit test.
 - **Integration tests — all new functionality.** Every new or changed behaviour against its real dependencies:
   queries, migrations, transactions and locks against PostgreSQL (`pgtest.DSN`), not mocks of pgx; gRPC
   interceptors and clients through a real server on bufconn; background jobs through a real run. Every migration
@@ -269,7 +270,7 @@ Workflows: every `actions/checkout` except `release.yml` sets `persist-credentia
 ### Independent coverage (FIN-243)
 
 Unit, integration and public API each require total >=80% Go statements independently, using
-pinned go-test-coverage/v2 v2.23.0 and its owner-approved 79.95% rounding. Every suite instruments
+the CI-pinned `go-test-coverage` and its owner-approved 79.95% rounding. Every suite instruments
 the same packages from go list -race ./..., excluding only the exact module/internal/pgtest package
 (owner decision 2026-10-25). All tests still run over ./..., including pgtest tests; other ordinary
 .go helpers and generated production code remain instrumented.
@@ -290,7 +291,7 @@ percentages. Each make check-... invokes the pinned external analyzer when state
 PostgreSQL dependency an error; ordinary packages with no tests may have package skip events.
 The existing required job go checks all six collector/threshold outcomes and fails closed.
 Artifacts contain profiles, execution JSONL, native breakdowns/reports and a run summary; fork
-PRs use read-only permissions and never write coverage comments. Run make lint and make api with process timeouts; no UI tests or version tags are part of this change.
+PRs use read-only permissions and never write coverage comments. Run `make lint` and `make api`. No UI tests or version tags are part of this change.
 
 Only the exact internal/pgtest package is excluded from all three instrumentation lists.
 A similarly named package or a nested package is not excluded. No executable production statements
@@ -376,8 +377,9 @@ The criterion is not a percentage of lines but whether the use cases of the chan
    service can get back (missing transaction, conflict, timeout, a database error, a cancelled context); boundary
    values; repeated and concurrent calls (a retry with the same key, two pods at once, a crash between steps); a
    deleted user; a newer or older peer.
-2. Map each case to the test that covers it and check the three levels of Tests above: new code without a unit test,
-   new functionality without an integration test, or an entry point without a usage test is a finding.
+2. Map each case to the test that covers it. Check the three required levels for their distinct responsibilities.
+   Report missing unit coverage of new logic, integration coverage of real dependencies or usage coverage of
+   public entry points. An error already verified at the appropriate level need not be repeated at another level.
 3. Post a finding for an uncovered case only when it is reachable in the changed code and its behaviour is added or
    changed by the PR; name the concrete case and the layer that should cover it.
 
@@ -532,6 +534,8 @@ coverage/security gate. See `docs/shared-service-ci.md`; common regressions live
 - Before pushing, run locally only the tests that the changes could affect, including callers and downstream
   behavior. Use the existing test commands with package, suite or case filters. If no tests apply, explain why
   in the PR. Report what ran and any gaps. Keep all required CI checks and coverage thresholds unchanged.
+- For local checks in Go projects, monitor progress and wait for completion without adding an external
+  timeout to the commands or their setup. Keep built-in tool limits and CI timeouts unchanged.
 - For non-release PRs, request only GitHub Codex after pushing the planned changes. Post one new PR comment
   in Russian on behalf of the owner, starting with `@codex review`. Include the current head SHA, mandatory
   passes and repository-specific focus. Never repeat the command in replies. Skip review requests for release PRs.

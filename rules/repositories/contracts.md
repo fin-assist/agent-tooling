@@ -25,10 +25,9 @@ Update `README.md` in the same PR when its description changes.
   including its fake backend `:mock:backend`); the client issue depends on the contract issue.
 - Mismatches between mockups, docs and the contract are expected. Resolve them in favour of `docs/api.md` + the
   latest decision, say so in the PR, propose (not impose) changes.
-- There is no backend yet: the Android `mock` flavor implements this contract in-process. The backend (Go,
-  PostgreSQL; one repository per service and per library) will be written against it and imports the Go code
-  generated here: module `github.com/fin-assist/contracts/gen/go`, released by tags `gen/go/vX.Y.Z` (`README.md`,
-  «Go-модуль `gen/go`»).
+- The Android `mock` flavor implements this contract in-process. The Go backend uses PostgreSQL
+  and separate repositories for services and libraries. It imports the generated Go module
+  `github.com/fin-assist/contracts/gen/go`, released by tags `gen/go/vX.Y.Z` (`README.md`, «Go-модуль `gen/go`»).
 
 ## Repository map
 
@@ -62,8 +61,8 @@ PR runs of `ci.yml` and `renovate-policy-tests.yml` cancel earlier runs of the s
 Non-PR attempts each use a unique group (FIN-530, `README.md`, «CI»).
 
 CI (`.github/workflows/ci.yml`, table in `README.md`): `redocly lint`, `oasdiff breaking` against the PR base,
-`buf lint`, `buf breaking`, `check_error_registry.py`, `check_error_spec_stable.py` (error_spec of existing codes
-unchanged against the PR base; the owner accepts a change with `breaking-accepted`), and the Go module job (`gen/go` equals a fresh
+`buf lint`, `buf breaking`, `check_error_registry.py`, `check_error_spec_stable.py` (compares `error_spec` for
+existing codes against the PR base), and the Go module job (`gen/go` equals a fresh
 `scripts/generate.sh`, `go build`, `go vet`, race tests with coverage in both `gen/go` and `tools`,
 and `scripts/test_coverage_diff.py`). Run the affected tests and applicable checks locally before pushing (see `README.md`, «CI»). A PR that changes `proto/` commits the regenerated `gen/go`. `buf` is pinned twice — `tools/go.mod` and
 `BUF_VERSION` in `ci.yml` — and CI fails when they differ. The calculation fixtures job runs the reference
@@ -85,9 +84,11 @@ import fields changes), updates `tools/refcalc` and regenerates `fixtures/calc/e
 responses changed. A rule that lives only in `tools/refcalc` or `fixtures/calc/README.md` is a defect: rules go to
 `docs/calc.md`, the fixtures README keeps only how responses are compared.
 
-A breaking change fails `oasdiff` / `buf breaking`. In the alpha the owner may accept it with the PR label
-`breaking-accepted` — for REST (`oasdiff`) and for a changed `error_spec` of an existing code
-(`check_error_spec_stable.py`); `buf breaking` does not read labels. Never add that label yourself — ask in the PR.
+In the alpha, only the owner may accept breaking changes with the PR label `breaking-accepted`.
+It covers REST (`oasdiff`), Protobuf (`buf breaking`) and changes to an existing code's `error_spec`
+(`check_error_spec_stable.py`). All checks still run and report incompatibilities. The label waives
+only the compatibility findings. Execution errors, lint, generation and other checks still block the PR.
+Describe the incompatibility and ask the owner for the label in the PR. Never apply it yourself.
 
 The calculation fixtures job also runs `python3 -m unittest discover -s scripts -p 'test_error_presentation.py'`
 with its existing PyYAML and OpenAPI validator dependencies. This validates the FIN-224 producer schema and
@@ -155,12 +156,12 @@ The rules below are the ones the review checks (Code Review Rules); the full tex
 - Extensibility (decision of 13.10.2026): grow by addition; open sets are `code` (`x-extensible-enum`), `enum` only
   for a set that cannot grow; texts for codes the client renders; `value_kind` for values, `currency` for amounts;
   lists of entities instead of a field per entity; no field name reused with another shape across block types;
-  `deprecated` only by «Удаление устаревшего». A breaking change needs a new API version (`/v2`) or, in the alpha
-  and for REST or a changed `error_spec` of an existing code only, the owner's `breaking-accepted`; `buf breaking`
-  does not read labels, so any other breaking `.proto` change goes through `reserved` and a new field or method.
+  `deprecated` only by «Удаление устаревшего». A breaking change needs a new API version (`/v2`) or, in the alpha,
+  the owner's `breaking-accepted` label under Checks. For Protobuf, prefer additive changes and check
+  names and numbers against the contract history as described in `docs/grpc-api.md` §10 (FIN-824).
 - Errors: BFF-only transport codes (MAINTENANCE, CLIENT_VERSION_UNSUPPORTED, REQUEST_TOO_LARGE) live in section 8
   and OpenAPI, with an explicit checker exception; service codes go into section 8 of `docs/api.md` and `ErrorReason` together, with HTTP status, `error_spec`
-  and client behaviour; removed numbers and names go to `reserved`.
+  and client behaviour. Verify removed names and numbers against the contract history.
 - Idempotency: every new `POST` that creates a resource or has a side effect requires `Idempotency-Key`; say which
   responses are stored («Идемпотентность»).
 - Every new endpoint states who may call it (token or not, which consent), its limits (size, count, rate) and its
@@ -315,9 +316,8 @@ The decision of 13.10.2026 («Расширяемость» and «Нотация�
 `deprecated` is an exception. For each added or changed field, code, block or method check:
 
 - A new response field is optional, and an old client that ignores it still behaves correctly. A new required
-  request field, a removed or renamed field, a changed type or meaning is breaking: it needs `/v2` or, in the alpha
-  and for REST or a changed `error_spec` of an existing code only, the owner's `breaking-accepted`, and the PR says
-  so. Any other breaking `.proto` change is not accepted (CI).
+  request field, a removed or renamed field, or a changed type or meaning is breaking. Check that the PR
+  explains the change and uses `/v2` or, in the alpha, the owner's `breaking-accepted` label under Checks.
 - A set that can grow is a `code` (`x-extensible-enum` in OpenAPI, documented behaviour for an unknown value), not an
   `enum`. A closed `enum` in a response is a finding unless the set truly cannot grow.
 - A code the client turns into text comes with a server text (`*_name`, `text`) for unknown values; a value of
@@ -329,8 +329,8 @@ The decision of 13.10.2026 («Расширяемость» and «Нотация�
   is reused with another shape in another block type.
 - `deprecated` appears only together with its replacement, links a FIN issue and states the removal condition
   («Удаление устаревшего»).
-- Proto: field numbers and names are never reused (`reserved` for removed ones); enums keep an `UNSPECIFIED` zero
-  value; new fields do not change the meaning of old ones.
+- Do not reuse field or enum numbers or names. Check the history even for identifiers absent from the current schema.
+  Keep the `UNSPECIFIED` zero value. New fields must preserve the meaning of old ones.
 - Lists that can grow have pagination or a stated bound; a filter or parameter can be added later without changing
   existing responses.
 

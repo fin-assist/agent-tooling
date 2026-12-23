@@ -18,9 +18,9 @@ Read [README](README.md) before editing. The CLI reuses the Terraform roots and
 canary mechanism from [fin-assist/infra](https://github.com/fin-assist/infra).
 Production and stage deploy and rollback workflows live in each service
 repository. CI for this repository builds and tests with synthetic inputs.
-Never commit keys, production state, plans, or kubeconfig. Run affected tests with a
-timeout and do not deploy, merge, or change repository protections without
-explicit authorization from the owner.
+Never commit keys, production state, plans, or kubeconfig. Run affected tests.
+Do not deploy, merge, or change repository protections without explicit
+authorization from the owner.
 
 Use topic branches from `main`. Write the PR title and description in Russian
 and link the FIN issue. Use the following review scope for the GitHub Codex request.

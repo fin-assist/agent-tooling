@@ -108,8 +108,9 @@ the PR with why it is needed: every service that imports the library inherits it
 Every change comes with its automated tests in the same PR — not in a follow-up:
 
 - **Unit tests — all new code.** Every new or changed function or method with logic has unit tests in its package:
-  no database, no network, fakes of the interfaces the code declares; the main path and every branch and error the
-  code handles.
+  no database, no network, fakes of the interfaces the code declares. Cover the main path and branches
+  whose behavior is not verified by other tests. Errors already covered by integration or usage tests
+  need no duplicate unit test.
 - **Integration tests — all new functionality.** Every new or changed behaviour against its real dependencies:
   queries, migrations, transactions and locks against PostgreSQL (`pgtest.DSN`), not mocks of pgx; gRPC
   interceptors and clients through a real server on bufconn; background jobs through a real run. Every migration
@@ -135,7 +136,7 @@ Also:
   `<module>/internal/pgtest` by the owner's FIN-243 decision. Nested and similarly named packages remain included.
   Tests still run against `./...`, including the harness tests. An empty instrumentation list fails collection.
   No analyzer-only exclusions or other package/file exclusions are allowed.
-  `go-test-coverage/v2` v2.23.0 enforces total80; its rounding accepts 79.95% as 80.0%.
+  The CI-pinned `go-test-coverage` enforces total80; its rounding accepts 79.95% as 80.0%.
   Combined coverage is an informational union, never a substitute for any individual gate.
 - Name tests/fuzz targets `TestUnit...`/`FuzzUnit...`, `TestIntegration...`/`FuzzIntegration...` or
   `TestAPI...`/`FuzzAPI...`. Executable public Go examples belong to API. A race-enabled inventory runs before

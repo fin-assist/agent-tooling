@@ -87,7 +87,6 @@ FIN-369 persists bounded open source revisions in nullable JSONB on state and pe
   toolchain downloaded by `GOTOOLCHAIN` lacks ("no such tool covdata"): build it once with
   `T=$(go env GOTOOLDIR); chmod u+w "$T"; go build -o "$T/covdata" cmd/covdata`.
 - The image needs Docker; without it say in the PR that the image was built only by the CI job `image`.
-- Every test or lint run gets a timeout (`timeout 600 make test` or the tool's own): a hung run blocks the session.
 - A local `serve` for a smoke check: `ENV=dev AUTH_MODE=insecure-dev SERVICE_NAME=analytics DB_PRIMARY_DSN=… make run`;
   `/readyz` on `HTTP_ADDR` requires PostgreSQL and fresh user keys in verify mode, plus fresh Kubernetes keys in prod.
 
@@ -190,7 +189,8 @@ Every change comes with its automated tests in the same PR — not in a follow-u
 
 - **Unit tests — all new code.** Every new or changed function or method with logic (domain rules, usecases,
   mappers, validation, config, helpers, interceptors) has unit tests in its package: no database, no network, fakes
-  of the interfaces the code declares; the main path and every branch and error the code handles.
+  of the interfaces the code declares. Cover the main path and branches whose behavior is not verified
+  by other tests. Errors already covered by integration or API tests need no duplicate unit test.
 - **Integration tests — all new functionality.** Every new or changed behaviour is tested against its real
   dependencies: repositories, migrations, transactions and locks against PostgreSQL (`testdb.DSN`), not mocks of
   pgx — the SQL itself is what is tested; clients of other services against a fake gRPC server on bufconn
@@ -239,7 +239,7 @@ image publication and deployment remain separate. Existing releases are preserve
 
 ### Coverage reports (FIN-238)
 
-Use native Go profiles and pinned go-test-coverage v2.23.0. All three suites use `-race -count=1 -timeout=8m`
+Use native Go profiles and the CI-pinned `go-test-coverage`. All three suites use `-race -count=1 -timeout=8m`
 and `-coverpkg=./...` with the same whole-module denominator and no production-file exclusions. Generated code and
 non-test `internal/app/apitest`/`internal/testdb` helpers remain included. Each suite must execute tests with no failures/skipped tests;
 missing, empty, header-only and zero-statement profiles fail before the percentage tool runs. PostgreSQL is mandatory
@@ -326,8 +326,9 @@ each behaviour the PR adds or changes:
    `UNAVAILABLE`, a database error, a cancelled context or an expired deadline); boundary values (zero, negative and
    very large amounts, dates at day, month and year boundaries, time zones, empty and maximal lists, long texts);
    repeated and concurrent calls (an idempotent retry with the same key, two writers at once); a deleted user.
-2. Map each case to the test that covers it and check all three levels of Tests above: new code without a unit test,
-   new functionality without an integration test or without an API test is a finding.
+2. Map each case to the test that covers it. Check the three required levels for their distinct responsibilities.
+   Report missing unit coverage of new logic, integration coverage of real dependencies or API coverage of the
+   public contract. An error already verified at the appropriate level need not be repeated at another level.
 3. Post a finding for an uncovered case only when it is reachable in the changed code and its behaviour is added or
    changed by the PR; name the concrete case and the layer that should cover it. The list in step 1 is a prompt, not
    a checklist to report item by item; a case not worth a test is fine when the PR says why.

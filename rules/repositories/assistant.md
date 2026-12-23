@@ -113,7 +113,6 @@ the PR with why it is needed.
   toolchain downloaded by `GOTOOLCHAIN` lacks ("no such tool covdata"): build it once with
   `T=$(go env GOTOOLDIR); chmod u+w "$T"; go build -o "$T/covdata" cmd/covdata`.
 - The image needs Docker; without it say in the PR that the image was built only by the CI job `image`.
-- Every test or lint run gets a timeout (`timeout 600 make test` or the tool's own): a hung run blocks the session.
 - A local `serve` for a smoke check: `ENV=dev AUTH_MODE=insecure-dev SERVICE_NAME=assistant DB_PRIMARY_DSN=… make run`;
   `/readyz` on `HTTP_ADDR` requires PostgreSQL and fresh user keys in verify mode, plus fresh Kubernetes keys in prod and drops to 503 at SIGTERM, before `SHUTDOWN_DELAY` (FIN-289).
 
@@ -202,7 +201,8 @@ Every change comes with its automated tests in the same PR — not in a follow-u
 
 - **Unit tests — all new code.** Every new or changed function or method with logic (domain rules, usecases,
   mappers, validation, config, helpers, interceptors) has unit tests in its package: no database, no network, fakes
-  of the interfaces the code declares; the main path and every branch and error the code handles.
+  of the interfaces the code declares. Cover the main path and branches whose behavior is not verified
+  by other tests. Errors already covered by integration or API tests need no duplicate unit test.
 - **Integration tests — all new functionality.** Every new or changed behaviour is tested against its real
   dependencies: repositories, migrations, transactions and locks against PostgreSQL (`testdb.DSN`), not mocks of
   pgx — the SQL itself is what is tested; clients of other services against a fake gRPC server on bufconn
@@ -240,7 +240,7 @@ Also:
 CI (table in `README.md`): `go mod tidy` clean, `go vet`, three independent `go test -race -count=1` suites with
 PostgreSQL 18 and statements thresholds, Python script tests, golangci-lint, image build and migration checks.
 The source CI delegates same-repository PR execution and main pushes to the private infra broker.
-The existing `go` job is the required aggregate: all collection and threshold steps must succeed. Run `make lint` before pushing. Tests use a process timeout; the collection commands use `-timeout=8m`.
+The existing `go` job is the required aggregate: all collection and threshold steps must succeed. Run `make lint` before pushing. The collection commands include `-timeout=8m`.
 
 `make test` and CI also run the Python script tests and check CHANGELOG format. Service releases follow
 `docs/releasing.md`: prepare a dated version section in a reviewed PR, wait for post-merge CI, then the owner
@@ -265,7 +265,7 @@ Go JSON event logs. Each uses `-race -count=1 -coverpkg=./...`, the same entire 
 annotation exclusions. Generated production code and executable test infrastructure in `internal/app/apitest`
 and `testdb` are included equally. Go excludes `_test.go`; files with no executable statements add no weight.
 
-`make check-unit`, `check-integration`, `check-api` use `go-test-coverage/v2@v2.23.0` with `total: 80` independently.
+`make check-unit`, `check-integration`, `check-api` use the CI-pinned `go-test-coverage` with `total: 80` independently.
 The tool needs Go 1.27; `go run` downloads that toolchain without changing the service's Go version. Before checking,
 The pinned shared `common/scripts/quality.py` requires a passed Test event and reject failed/skipped tests; skipped packages
 without tests are permitted. The shared profile guard rejects missing, empty, header-only and zero-statement profiles. With
@@ -387,8 +387,9 @@ each behaviour the PR adds or changes:
    `UNAVAILABLE`, a database error, a cancelled context or an expired deadline); boundary values (zero, negative and
    very large amounts, dates at day, month and year boundaries, time zones, empty and maximal lists, long texts);
    repeated and concurrent calls (an idempotent retry with the same key, two writers at once); a deleted user.
-2. Map each case to the test that covers it and check all three levels of Tests above: new code without a unit test,
-   new functionality without an integration test or without an API test is a finding.
+2. Map each case to the test that covers it. Check the three required levels for their distinct responsibilities.
+   Report missing unit coverage of new logic, integration coverage of real dependencies or API coverage of the
+   public contract. An error already verified at the appropriate level need not be repeated at another level.
 3. Post a finding for an uncovered case only when it is reachable in the changed code and its behaviour is added or
    changed by the PR; name the concrete case and the layer that should cover it. The list in step 1 is a prompt, not
    a checklist to report item by item; a case not worth a test is fine when the PR says why.
