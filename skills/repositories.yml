@@ -93,3 +93,8 @@ repositories:
     include: [api-and-interface-design, connection-pooling, database-performance-triage, database-testing,
       database-transactions, design-postgres-tables, go-service-boundaries, idempotency-keys, observability-and-instrumentation,
       postgres-database-migration, postgres-indexing, postgres-query-tuning, senior-architect]
+  '1508778778':
+    groups: [base, go]
+    include: [api-and-interface-design, connection-pooling, database-performance-triage, database-testing,
+      database-transactions, design-postgres-tables, go-service-boundaries, idempotency-keys, observability-and-instrumentation,
+      outbox-pattern, postgres-database-migration, postgres-indexing, postgres-query-tuning, senior-architect]
