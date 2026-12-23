@@ -157,11 +157,11 @@ The rules below are the ones the review checks (Code Review Rules); the full tex
   for a set that cannot grow; texts for codes the client renders; `value_kind` for values, `currency` for amounts;
   lists of entities instead of a field per entity; no field name reused with another shape across block types;
   `deprecated` only by «Удаление устаревшего». A breaking change needs a new API version (`/v2`) or, in the alpha,
-  the owner's `breaking-accepted` label under Checks. For compatible Protobuf evolution, reserve removed
-  names and numbers and introduce a new field or method.
+  the owner's `breaking-accepted` label under Checks. For Protobuf, prefer additive changes and check
+  names and numbers against the contract history as described in `docs/grpc-api.md` §10 (FIN-824).
 - Errors: BFF-only transport codes (MAINTENANCE, CLIENT_VERSION_UNSUPPORTED, REQUEST_TOO_LARGE) live in section 8
   and OpenAPI, with an explicit checker exception; service codes go into section 8 of `docs/api.md` and `ErrorReason` together, with HTTP status, `error_spec`
-  and client behaviour; removed numbers and names go to `reserved`.
+  and client behaviour. Verify removed names and numbers against the contract history.
 - Idempotency: every new `POST` that creates a resource or has a side effect requires `Idempotency-Key`; say which
   responses are stored («Идемпотентность»).
 - Every new endpoint states who may call it (token or not, which consent), its limits (size, count, rate) and its
@@ -329,8 +329,8 @@ The decision of 13.10.2026 («Расширяемость» and «Нотация�
   is reused with another shape in another block type.
 - `deprecated` appears only together with its replacement, links a FIN issue and states the removal condition
   («Удаление устаревшего»).
-- Proto: field numbers and names are never reused (`reserved` for removed ones); enums keep an `UNSPECIFIED` zero
-  value; new fields do not change the meaning of old ones.
+- Do not reuse field or enum numbers or names. Check the history even for identifiers absent from the current schema.
+  Keep the `UNSPECIFIED` zero value. New fields must preserve the meaning of old ones.
 - Lists that can grow have pagination or a stated bound; a filter or parameter can be added later without changing
   existing responses.
 
