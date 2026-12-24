@@ -14,8 +14,8 @@ This repository owns reusable Go CI, lint profiles and their regression tests. I
 - FIN-516 Go consumers track protected go-ci main. Preserve SHA identity per CI attempt and matching
   prepared inputs. FIN-648 moves contracts and infra to the same protected branch. Preserve immutable
   pins and grouped Renovate updates for remaining pinned callers.
-- FIN-524 and FIN-806 limit relay admission to go-service-template, assistant, user, analytics,
-  bank-bff, bank-statement-data and resource. Resource requires migrations and image checks,
+- FIN-524, FIN-806 and FIN-809 limit relay admission to go-service-template, assistant, user, analytics,
+  bank-bff, bank-statement-data, resource and billing. Resource and billing require migrations and image checks,
   without deployment workflows. Libraries keep their existing workflows.
   Preserve bank-bff without migrations, its separate Qase 90 context and sequential Go suites.
   Relayed callers must not retain source private-input producers, binary uploads or production publishers.
