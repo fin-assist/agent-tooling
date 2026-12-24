@@ -926,7 +926,7 @@ class TestReview(unittest.TestCase):
     @patch("codex_cli_review.subprocess.run")
     def test_partial_or_unavailable_history_is_visible_and_keeps_the_complete_diff(self, run, get):
         previous, root, reply = self.prior_thread()
-        files, diff = self.diff_of_length(100_000)
+        files, diff = self.diff_of_length(200_000)
         replies = [dict(reply, id=i, body=str(i) + "я" * 20_000) for i in range(39, 30, -1)]
         pull = dict(self.pull, review_comments=10)
         run.side_effect = self.complete_cli
@@ -961,8 +961,8 @@ class TestReview(unittest.TestCase):
 
     @patch("codex_cli_review.github")
     @patch("codex_cli_review.subprocess.run")
-    def test_sends_complete_diff_at_100000_characters(self, run, get):
-        files, diff = self.diff_of_length(100_000)
+    def test_sends_complete_diff_at_200000_characters(self, run, get):
+        files, diff = self.diff_of_length(200_000)
         get.side_effect = [files, self.pull]
         run.side_effect = self.complete_cli
         review(self.pull, self.output)
@@ -978,7 +978,7 @@ class TestReview(unittest.TestCase):
                  "other/gen/go/v1/resource.pb.go", "gen/go/v1/resource.pb.go.txt"]
         kept = [{"filename": path, "patch": "+keep " + path} for path in paths]
         files = [
-            {"filename": "gen/go/api/v1/resource.pb.go", "status": "modified", "patch": "+" + "x" * 100_000},
+            {"filename": "gen/go/api/v1/resource.pb.go", "status": "modified", "patch": "+" + "x" * 200_000},
             {"filename": "gen/go/api/v1/resource_grpc.pb.go", "additions": 42},
             *kept,
         ]
@@ -1070,7 +1070,7 @@ class TestReview(unittest.TestCase):
     @patch("codex_cli_review.subprocess.run")
     def test_contracts_rejects_incomplete_list_patch_and_oversized_remaining_diff(self, run, get):
         generated = {"filename": "gen/go/v1/service.pb.go", "patch": "+generated", "additions": 1}
-        oversized, _ = self.diff_of_length(100_001)
+        oversized, _ = self.diff_of_length(200_001)
         for expected, remaining in (
             ("complete PR file list", []),
             ("Missing original path", [{"filename": "gen/go/a.pb.go", "status": "renamed"}]),
@@ -1096,8 +1096,8 @@ class TestReview(unittest.TestCase):
 
     @patch("codex_cli_review.github")
     @patch("codex_cli_review.subprocess.run")
-    def test_rejects_100001_characters_before_runner(self, run, get):
-        files, _ = self.diff_of_length(100_001)
+    def test_rejects_200001_characters_before_runner(self, run, get):
+        files, _ = self.diff_of_length(200_001)
         get.side_effect = [files, self.pull]
         with self.assertRaisesRegex(ValueError, "input limit"):
             review(self.pull, self.output)

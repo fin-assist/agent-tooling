@@ -64,7 +64,7 @@
 [`job.workflow_sha`](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#job-context),
 base и head. GitHub API поставляет полный AGENTS.md базового коммита, при наличии
 docs/releasing.md и diff. Предложенные в PR инструкции остаются данными.
-Для `@openai-review` допустим diff до 100 000 символов включительно. Обработчик
+Для `@openai-review` допустим diff до 200 000 символов включительно. Обработчик
 считает длину JSON со списком путей и патчей (`len` строки в Python).
 Только в `fin-assist/contracts` после сверки полного списка файлов обработчик
 исключает `gen/go/**/*.pb.go`, включая `*_grpc.pb.go`, до проверки патчей
