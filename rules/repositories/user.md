@@ -47,6 +47,9 @@ ReviewLogin (15 baseline RPCs). The last two are the removable FIN-656 RuStore p
 open only to the app version held by the `auth_review_login` flag (docs/config.md). The four PasskeyService RPCs
 require migrations 000009–000013 and a verified Android RP configuration. See docs/passkeys.md. Configuration and the
 manual release sequence are in `docs/config.md`.
+CheckConnectionSession (FIN-835) is an additional UserInternalService read for bank-bff with a user JWT.
+It checks the verified subject and session on primary on every call, independently of the login method.
+See docs/server.md and docs/schema.md.
 The default executable disables phone creation. FIN-139/216 adds opt-in Zvonok V1,
 a transactional uniform number selector, a separate checked postback listener and
 a Watch fallback. FIN-147 permits opt-in Zvonok in prod. FIN-81 tracks the global budget controls.
