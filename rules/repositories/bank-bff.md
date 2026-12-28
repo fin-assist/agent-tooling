@@ -19,7 +19,7 @@ The owner's latest decision and contracts take precedence over copied template a
 - internal/app: explicit assembly of public and operational HTTP listeners and bounded shutdown;
   api.go builds the public API (embedded contract, go-identity Assembly, go-grpc peers) before bind.
 - internal/rest: request ID, gates (MAINTENANCE, X-Client-Version), auth, body limit and kin-openapi
-  validation, finerr.ToREST translation and whole-request retry safety, SSE pump/limits, metrics and access log.
+  request validation, finerr.ToREST translation and whole-request retry safety, SSE pump/limits, metrics and access log.
 - internal/endpoint: the 37 operations, REST <-> gRPC conversion; internal/catalog: user_message and
   severity texts (FIN-225); internal/apispec: embedded openapi.yaml copy with its contracts commit.
 - internal/testpeer: test infrastructure only — bufconn fakes of user/assistant/statements/analytics, keys, contract checks.
@@ -76,7 +76,7 @@ FIN-431/FIN-432: an assistant chart point without bounds retains its value/range
 
 - Keep operational endpoints on their own private listener; never attach metrics, readiness or
   pprof to the public mux. Production ingress exposes only PUBLIC_ADDR and terminates TLS.
-- No public business route exists until its contract validation, authorization, rate limits and
+- No public business route exists until its request contract validation, authorization, rate limits and
   failure mapping are implemented together. Do not add a dev authentication bypass.
 - User identity comes from verified credentials, not an input user_id. Propagate only verified
   identity and explicitly allowlisted metadata to internal services. Error translation follows
@@ -199,9 +199,9 @@ Struct data pass through unchanged; do not inspect or rewrite nested data. FIN-5
 
 Operations/Categories/RegularPayments clients share STATEMENTS_GRPC_ADDR with imports. A known filter's
 presence selects SearchOperations; before+filter and all_time+from/to fail before RPC. Search alone has a
-10s deadline and a 16 MiB receive limit; other new calls keep 5 s/default 4 MiB. Required unknown operation
-kind/status or invalid typed moments fail closed with bounded diagnostics. List projections omit details
-and spoken account fields; details keep service text, currencies and exact RFC3339Nano timestamps.
+10s deadline and a 16 MiB receive limit; other new calls keep 5 s/default 4 MiB. Cover operation kinds,
+statuses and typed timestamps in contract tests. List projections omit details and spoken account fields.
+Details keep service text, currencies and exact RFC3339Nano timestamps.
 PATCH category and PUT/DELETE dismissal are assignments, replay-safe only with explicit service advice.
 Their transport calls are never automatically retried by BFF: an applied split/join can replace the request
 ID and a lost response must not turn into NOT_FOUND from a hidden replay. This BFF exception preserves
@@ -239,15 +239,21 @@ Shared lint and script tests require Python 3.11+ with PyYAML.
 
 
 
-FIN-411: REST analytics/periods accept rolling_year and rolling_quarter, pass the exact request and both transfer modes to analytics, and preserve opaque financial blocks/edge ranges unchanged. New singleton producer keys are validated against their type; navigation is absent. Assistant chips remain calendar-only. Canonical contract is d827664 / gen/go v0.9.0; rollout analytics → producer → BFF/Android, no deployment in this PR.
+FIN-411: REST analytics/periods accept rolling_year and rolling_quarter, pass the exact request and both transfer modes to analytics, and preserve opaque financial blocks/edge ranges unchanged. Check in API tests that singleton keys match their period type and navigation is absent. Assistant chips remain calendar-only. Canonical contract is d827664 / gen/go v0.9.0; rollout analytics → producer → BFF/Android, no deployment in this PR.
 
 ## FIN-416 analytics updates
 
-After BSD has committed, Apply failures are translated with Call.FailAs: only authentication401 remains a client refusal; all other failures are500 with valid service retry permission preserved. Code-specific waiting fields are not copied to INTERNAL_ERROR. Malformed source or composer envelopes are500/retryable=false. Updated insight_card/tile_group and ready/tentative/default-ready blocks require data, which remains opaque.
+After BSD has committed, Apply failures are translated with Call.FailAs: only authentication401 remains a client refusal; all other failures are500 with valid service retry permission preserved. Code-specific waiting fields are not copied to INTERNAL_ERROR. Keep block data opaque.
 
-Canonical contract: FIN-418/FIN-420, gen/go v0.11.0 / merged60fa09c. PUT dismissal requires a single date=YYYY-MM and transfer_mode before any effect; pass params to BSD once, verify its positive target, projection params and user_id against identity.UserID(ctx), and enforce 3 MiB before forwarding the unchanged MetricProjection to ApplyRegularPaymentDismissal. Analytics composes only that source result; it does not read a regular snapshot or BSD. Unknown protobuf fields are preserved. Return200 with complete blocks and required_calc_version; never a receipt-only success or local financial arithmetic. Each child call has its own bounded deadline and is never implicitly replayed. Service retry permission is combined with the proven construction-idempotence of both assignments. A new unavailable month is BSD400 date/OUT_OF_RANGE without a write; only an already saved assignment with unavailable context is BSD canonical422 ANALYTICS_CONTEXT_UNAVAILABLE with truthful saved-change text and retryable=false; restore remains204.
+For PUT dismissal, check both responses in automated tests only (FIN-878).
+- Verify that BSD returns the authenticated user's projection for the requested parameters,
+  that the target is positive and that the projection fits the 3 MiB limit.
+- Verify that analytics returns the requested period, transfer mode and target calculation version.
+  Updated insight_card/tile_group and ready/tentative/default-ready blocks must include data.
 
-GET analytics forwards required calculation including has_data=false. Preserve actual source time_zone in analytics, period lists, block updates, chart pages, import config/complete and operation lists; missing required/invalid zones fail closed. No profile lookup/default substitution. Historical offsets containing seconds are rendered inUTC (same instant), with source IANA preserved. Blocks/help_text and nested tile data remain opaque. GET /v1/analytics/charts/monthly_chart forwards one bounded opaque cursor and service errors without recalculation or inspecting financial points. Import config forwards optional inclusive period_from/period_to strings; BSD owns pairing, order, today and IANA boundaries. Empty/repeated scalars retain exact FIN-418 violation codes. Rollout: analytics, then BSD/BFF, then Android/mock; deployment is separate.
+Canonical contract: FIN-418/FIN-420, gen/go v0.11.0 / merged60fa09c. PUT dismissal requires a single date=YYYY-MM and transfer_mode before any effect; pass params to BSD once and forward the unchanged MetricProjection and target to ApplyRegularPaymentDismissal. Analytics composes only that source result; it does not read a regular snapshot or BSD. Unknown protobuf fields are preserved. Return200 with complete blocks and required_calc_version; never a receipt-only success or local financial arithmetic. Each child call has its own bounded deadline and is never implicitly replayed. Service retry permission is combined with the proven construction-idempotence of both assignments. A new unavailable month is BSD400 date/OUT_OF_RANGE without a write; only an already saved assignment with unavailable context is BSD canonical422 ANALYTICS_CONTEXT_UNAVAILABLE with truthful saved-change text and retryable=false; restore remains204.
+
+GET analytics forwards required calculation including has_data=false. Preserve actual source time_zone in analytics, period lists, block updates, chart pages, import config/complete and operation lists. Cover required source zones in API tests. No profile lookup/default substitution. Historical offsets containing seconds are rendered inUTC (same instant), with source IANA preserved. Blocks/help_text and nested tile data remain opaque. GET /v1/analytics/charts/monthly_chart forwards one bounded opaque cursor and service errors without recalculation or inspecting financial points. Import config forwards optional inclusive period_from/period_to strings; BSD owns pairing, order, today and IANA boundaries. Empty/repeated scalars retain exact FIN-418 violation codes. Rollout: analytics, then BSD/BFF, then Android/mock; deployment is separate.
 
 ## Renovate controller (FIN-447)
 

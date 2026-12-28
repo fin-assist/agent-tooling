@@ -35,7 +35,8 @@ class TestRuleSources(unittest.TestCase):
     def test_inventory_and_review_rules(self):
         policy = self.shared["shared-review-rules"]
         headings = active_headings(policy)
-        for heading in ("### Minimum sufficient complexity (FIN-421)", "### Review skill selection",
+        for heading in ("### Backend response validation (FIN-878)",
+                        "### Minimum sufficient complexity (FIN-421)", "### Review skill selection",
                         "### Mandatory review safeguards", "### Review follow-up"):
             self.assertEqual(headings.count(heading), 1, heading)
         ids = []
