@@ -674,10 +674,23 @@ class TestSharedMaterials(unittest.TestCase):
                 self.assertIn("## Code Review Rules", rules)
                 self.assertEqual(prompt.count("only the tests that the changes could affect"), 1)
                 self.assert_common_policy(prompt)
+                self.assertEqual(prompt.count("### Database result validation (FIN-888)"), 1)
                 self.assertEqual(prompt.count("### Minimum sufficient complexity (FIN-421)"), 1)
                 self.assertEqual(prompt.count("### Handling review feedback"), 1)
                 self.assertEqual(prompt.count("### Highest priority for LLM responses"), int(repo == "assistant"))
                 self.assertNotIn("Additional central repository rules", prompt)
+
+                # These profile instructions used to require runtime checks on successful reads.
+                instructions = " ".join(prompt.lower().split())
+                for obsolete in (
+                    "calc_version, checked on reads", "stored non-integer/null values fail closed",
+                    "read-side validate preserves legacy invariants",
+                    "malformed stored vectors and parent cancellation fail the whole read",
+                    "returned on fresh/replayed results and checked against the payload",
+                    "metadata is compared to the payload on replay",
+                    "revalidating the method/reason/metadata/response binding",
+                ):
+                    self.assertNotIn(obsolete, instructions)
 
     def test_self_review_uses_own_instructions_and_preserves_base(self):
         with patch.dict(os.environ, {"GITHUB_REPOSITORY": "fin-assist/agent-tooling",

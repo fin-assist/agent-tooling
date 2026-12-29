@@ -37,6 +37,24 @@ Report isolation or correctness defects where they originate. Preserve business 
 Validate responses from external systems, including banks and LLMs, at runtime. Under FIN-741, only
 add or recommend a new or stricter LLM response check if the task explicitly requires it.
 
+### Database result validation (FIN-888)
+
+Never validate data returned by a database at runtime in any Plainfin service, library, template or
+other component with database access. This covers a single field or the whole result, including
+`SELECT`, `RETURNING`, aggregates and stored structures after decoding. The rule applies in every
+layer, including adapters, application logic and response construction.
+
+Use automated tests to verify queries and writes and compare actual results with expected ones.
+Flag new runtime checks of database result correctness. Never suggest them and decline requests
+to add them. Report specific query and write defects and gaps in test coverage.
+
+Keep handling SQL, `Scan` and decoding errors, missing rows and write outcomes (`RowsAffected`).
+Preserve business decisions based on the data, authorization, locks, transactions, request validation
+and validation of external responses.
+
+Checking that two copies of a revision in the same row agree validates the data. Comparing a saved
+revision with the current one to determine freshness is a business decision.
+
 ### Minimum sufficient complexity (FIN-421)
 
 Evaluate the agreed user scenario, correctness and security. First check whether existing APIs, data and

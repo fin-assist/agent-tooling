@@ -254,7 +254,14 @@ For PUT dismissal, check both responses in automated tests only (FIN-878).
 
 Canonical contract: FIN-418/FIN-420, gen/go v0.11.0 / merged60fa09c. PUT dismissal requires a single date=YYYY-MM and transfer_mode before any effect; pass params to BSD once and forward the unchanged MetricProjection and target to ApplyRegularPaymentDismissal. Analytics composes only that source result; it does not read a regular snapshot or BSD. Unknown protobuf fields are preserved. Return200 with complete blocks and required_calc_version; never a receipt-only success or local financial arithmetic. Each child call has its own bounded deadline and is never implicitly replayed. Service retry permission is combined with the proven construction-idempotence of both assignments. A new unavailable month is BSD400 date/OUT_OF_RANGE without a write; only an already saved assignment with unavailable context is BSD canonical422 ANALYTICS_CONTEXT_UNAVAILABLE with truthful saved-change text and retryable=false; restore remains204.
 
-GET analytics forwards required calculation including has_data=false. Preserve actual source time_zone in analytics, period lists, block updates, chart pages, import config/complete and operation lists. Cover required source zones in API tests. No profile lookup/default substitution. Historical offsets containing seconds are rendered inUTC (same instant), with source IANA preserved. Blocks/help_text and nested tile data remain opaque. GET /v1/analytics/charts/monthly_chart forwards one bounded opaque cursor and service errors without recalculation or inspecting financial points. Import config forwards optional inclusive period_from/period_to strings; BSD owns pairing, order, today and IANA boundaries. Empty/repeated scalars retain exact FIN-418 violation codes. Rollout: analytics, then BSD/BFF, then Android/mock; deployment is separate.
+GET analytics forwards required calculation including has_data=false. Preserve actual source time_zone in analytics, period lists, block updates, chart pages, import config/complete and operation lists. Cover required source zones in API tests. No profile lookup/default substitution. Historical offsets containing seconds are rendered inUTC (same instant), with source IANA preserved. Blocks/help_text and nested tile data remain opaque.
+
+Under FIN-881, `GET /v1/analytics` forwards optional `chart_limit`.
+`GET /v1/analytics/charts/monthly_chart` forwards one or more of `limit`, `offset`, `transfer_mode` and `revision`.
+The legacy request remains separate for installed clients. The BFF passes through the block, the source
+`time_zone` when present and service errors without recalculating or inspecting financial points.
+
+Import config forwards optional inclusive period_from/period_to strings; BSD owns pairing, order, today and IANA boundaries. Empty/repeated scalars retain exact FIN-418 violation codes. Rollout: analytics, then BSD/BFF, then Android/mock; deployment is separate.
 
 ## Renovate controller (FIN-447)
 

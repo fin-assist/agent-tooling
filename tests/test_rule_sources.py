@@ -57,6 +57,26 @@ class TestRuleSources(unittest.TestCase):
                 self.assertIn("local-tests-and-reviewers", links)
         self.assertEqual(len(ids), len(set(ids)))
 
+    def test_database_result_policy(self):
+        sections = validated_sections(self.shared["shared-review-rules"])
+        heading = ("## Code Review Rules", "### Database result validation (FIN-888)")
+        rules = [blocks for path, blocks in sections if path == heading]
+        self.assertEqual(len(rules), 1)
+        text = " ".join(block for example, block in rules[0] if not example)
+        policy = " ".join(text.split())
+        for clause in (
+            "Never validate data returned by a database at runtime",
+            "service, library, template or other component with database access",
+            "a single field or the whole result", "`SELECT`", "`RETURNING`", "aggregates",
+            "stored structures after decoding", "adapters, application logic and response construction",
+            "Use automated tests to verify queries and writes", "Flag new runtime checks",
+            "Never suggest them and decline requests to add them",
+            "Keep handling SQL, `Scan` and decoding errors, missing rows", "`RowsAffected`",
+            "Preserve business decisions", "authorization, locks, transactions",
+            "request validation and validation of external responses",
+        ):
+            self.assertIn(clause, policy)
+
     def test_one_edit_reaches_all_profiles(self):
         key = "local-tests-and-reviewers"
         current = self.shared[key]

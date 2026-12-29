@@ -72,7 +72,7 @@ and `testdb.DefaultImage` (PostgreSQL). Main pieces: grpc-go, protobuf, protoval
 prometheus client_golang, testcontainers-go, squawk; the fin-assist libraries above. A new dependency is named in
 the PR with why it is needed.
 
-FIN-369 persists bounded open source revisions in nullable JSONB on state and period headers. Private JSONB envelopes bind revisions to the exact row calc_version, checked on reads; newer user headers/removal markers invalidate state proof once per coherent read, including rollback/rollforward. Legacy metadata stays unknown; state revisions are the producer's final inventory completion proof (cleared and ACKed before parts, restored only after every part/removal ACK), independently of the user-action flag. GetAnalytics intersects the selected header with the used screen state; ListPeriods intersects the headers its existing mode selection actually reads with that state. Stored non-integer/null values fail closed instead of becoming known zero. Domain validation and DTO conversion refuse invalid revisions before writing with the existing bare internal ingest error. See docs/schema.md, «Ревизии исходных данных».
+FIN-369 persists bounded open source revisions in nullable JSONB on state and period headers. Automated tests verify that private JSONB envelopes bind revisions to the row's `calc_version`, store integer revisions and distinguish null from known zero (FIN-888). Newer user headers/removal markers invalidate state proof once per coherent read, including rollback/rollforward. Legacy metadata stays unknown; state revisions are the producer's final inventory completion proof (cleared and ACKed before parts, restored only after every part/removal ACK), independently of the user-action flag. GetAnalytics intersects the selected header with the used screen state; ListPeriods intersects the headers its existing mode selection actually reads with that state. Domain validation and DTO conversion refuse invalid revisions before writing with the existing bare internal ingest error. See docs/schema.md, «Ревизии исходных данных».
 
 ## Build in an agent container
 
@@ -405,7 +405,7 @@ Shared lint and script tests require Python 3.11+ with PyYAML.
 
 FIN-391: GetAnalytics and ListPeriods use the canonical validation helper in grpc/metrics/analytics.go; BadRequest violations require a non-empty INVALID_FORMAT reason for finerr.ToREST. Incompatible coarse keys remain invalid; client navigation selects its own exact key.
 
-FIN-411: rolling_year/rolling_quarter (PeriodType5/6) use a rolling periodSelection alongside calendarSelection/allTimeSelection, with coverage-anchored calendar clamping; internal/domain/civil.go resolves first-real IANA boundaries for midnight gaps/repeats and skipped dates. Persist MonthlyPoint.calculation_range in existing metric details; render it as the point range and navigate by the full calendar month key. Missing/mismatched delivery is unavailable, not uncovered zero. Rolling ListPeriods reads state and both available headers in one SQL snapshot, selecting the first matching range (WITHOUT-first among matching headers); pure domain RollingPeriods shares RollingRange/TimeRange.SameBounds with screen selection. State ingest rejects a data_to that is not the first real profile civil-day instant via ValidateIngest; read-side Validate preserves legacy invariants. See docs/server.md and docs/schema.md; no schema migration or operation reaggregation.
+FIN-411: rolling_year/rolling_quarter (PeriodType5/6) use a rolling periodSelection alongside calendarSelection/allTimeSelection, with coverage-anchored calendar clamping; internal/domain/civil.go resolves first-real IANA boundaries for midnight gaps/repeats and skipped dates. Persist MonthlyPoint.calculation_range in existing metric details; render it as the point range and navigate by the full calendar month key. Missing/mismatched delivery is unavailable, not uncovered zero. Rolling ListPeriods reads state and both available headers in one SQL snapshot, selecting the first matching range (WITHOUT-first among matching headers); pure domain RollingPeriods shares RollingRange/TimeRange.SameBounds with screen selection. State ingest rejects a data_to that is not the first real profile civil-day instant via ValidateIngest. Cover legacy state invariants in automated tests (FIN-888). See docs/server.md and docs/schema.md; no schema migration or operation reaggregation.
 
 ## FIN-416 runtime boundaries
 
@@ -413,8 +413,13 @@ Released contracts gen/go v0.12.0 add block help tags and order (FIN-501/503). v
 and source time_zone. Changes usecase owns the local marker/composition transaction and tombstone guard;
 gRPC regular_projection.go validates the bounded supplied payload before any effect. No BSD client, own regular
 baseline, overlay, retired-through state or extra final protocol belongs here. Chart pages and GetAnalytics read
-primary in coherent read-only transactions; stateless page cursors never write/clean up database rows.
-The cursor only describes a position, never supplies SQL identity or access rights.
+primary in coherent read-only transactions. Pagination stays stateless and never writes or cleans up rows.
+Under FIN-881, `chart_limit` selects 1–60 months for the embedded chart. `GetChartPage` counts `offset`
+from the newest covered month and returns up to `limit` months in chronological order. A supplied
+`revision` must match the same user's history, transfer mode and time zone. Page parameters never
+supply SQL identity or grant access. New chart pages omit totals, `page.previous` and `page.next`.
+Requests without `chart_limit` in 6.1 and legacy requests in 6.4 retain the old fields and errors
+until retirement under FIN-881.
 period_snapshot.time_zone is captured from its own ingest batch.
 See docs/server.md and docs/schema.md for invariants and rollout. The separate FIN-416 copy PR owns balance
 caption/annual forecast title; do not fold unrelated copy changes into this runtime increment.
