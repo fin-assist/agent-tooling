@@ -57,6 +57,19 @@ class TestRuleSources(unittest.TestCase):
                 self.assertIn("local-tests-and-reviewers", links)
         self.assertEqual(len(ids), len(set(ids)))
 
+    def test_api_pagination_policy(self):
+        sections = validated_sections(self.shared["shared-review-rules"])
+        heading = ("## Code Review Rules", "### API pagination (FIN-881)")
+        rules = [blocks for path, blocks in sections if path == heading]
+        self.assertEqual(len(rules), 1)
+        policy = " ".join(" ".join(block.split()) for example, block in rules[0] if not example)
+        for clause in (
+            "requires pagination", "must use `limit` and `offset`", "REST and gRPC",
+            "cursors, continuation tokens or page numbers", "backward compatibility",
+            "lists that the contract returns in full",
+        ):
+            self.assertIn(clause, policy)
+
     def test_database_result_policy(self):
         sections = validated_sections(self.shared["shared-review-rules"])
         heading = ("## Code Review Rules", "### Database result validation (FIN-888)")
