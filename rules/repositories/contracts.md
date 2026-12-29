@@ -344,8 +344,11 @@ The decision of 13.10.2026 («Расширяемость» and «Нотация�
   display texts, `from` / `to` half-open ranges); no synonyms for an existing concept.
 - `docs/api.md`, `openapi.yaml`, `docs/grpc-api.md` and `proto/` agree: same fields, types, optionality, codes and
   limits. The error registry matches section 8 (CI checks part of it; check the rest).
-- HTTP semantics: the method and status match the general rules (error order, `409` only for idempotency, `422` for
-  understood but impossible); one `error` object; idempotency of the method is stated.
+- HTTP semantics follow the general rules for methods, status codes and error order. `409` covers conflicts with
+  the current state, including `Idempotency-Key` conflicts (`IDEMPOTENCY_CONFLICT`, `REQUEST_IN_PROGRESS`) and
+  `ALREADY_GRANTED` when the user's active purchase already grants the requested right or membership.
+  `422` applies to requests the server understands but cannot fulfill. Each error response has one `error` object.
+  State whether the method is idempotent.
 - Examples in `docs/api.md` and `openapi.yaml` are valid against the schema and show the non-obvious case.
 
 ### Checklist
