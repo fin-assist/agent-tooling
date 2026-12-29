@@ -192,8 +192,9 @@ Stage has separate protected-main workflows `.github/workflows/deploy-stage.yml`
 retry-safe only with explicit service advice. The service chooses periods, blocks, texts and states;
 BFF forwards `date` as `period_key`, `supports` and `exp`. Unknown request period/transfer codes and malformed
 `type@positive-int32`/`key:variant` syntax fail with 400. Unknown primitive/status/reason/action strings and
-Struct data pass through unchanged; do not inspect or rewrite nested data. FIN-503 forwards open help tags and positive help order on blocks. Top-level empty lock text gets
-«Пока недоступно» and a counter; empty currency gets RUB only when has_data=true (FIN-98).
+Struct data pass through unchanged; do not inspect or rewrite nested data. FIN-503 forwards open help tags and
+help order on blocks; their values are not checked (FIN-878). BFF passes empty lock text and empty currency as is;
+the client shows «Пока недоступно» for an empty lock text.
 
 ## Operations (FIN-359)
 
