@@ -261,6 +261,7 @@ class TestCommentRequests(unittest.TestCase):
                         prompt = source_prompt(pull, [], "", review_context(pull))
                     self.assertIn(rules, prompt)
                     self.assertIn("### Mandatory review safeguards", prompt)
+                    self.assertEqual(prompt.count("### API pagination (FIN-881)"), 1)
                     self.assertNotIn("Additional central repository rules", prompt)
 
     def test_requires_an_owner_comment_event_from_this_repository(self):
@@ -363,7 +364,8 @@ class TestSharedMaterials(unittest.TestCase):
 
     def assert_common_policy(self, prompt):
         self.assertEqual(prompt.count(self.policy), 1)
-        for title in ("Review skill selection", "Mandatory review safeguards", "Review follow-up"):
+        for title in ("API pagination (FIN-881)", "Review skill selection",
+                      "Mandatory review safeguards", "Review follow-up"):
             self.assertEqual(prompt.count(f"### {title}\n"), 1, title)
 
     def setUp(self):
