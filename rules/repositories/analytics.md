@@ -414,8 +414,13 @@ Released contracts gen/go v0.12.0 add block help tags and order (FIN-501/503). v
 and source time_zone. Changes usecase owns the local marker/composition transaction and tombstone guard;
 gRPC regular_projection.go validates the bounded supplied payload before any effect. No BSD client, own regular
 baseline, overlay, retired-through state or extra final protocol belongs here. Chart pages and GetAnalytics read
-primary in coherent read-only transactions; stateless page cursors never write/clean up database rows.
-The cursor only describes a position, never supplies SQL identity or access rights.
+primary in coherent read-only transactions. Pagination stays stateless and never writes or cleans up rows.
+Under FIN-881, `chart_limit` selects 1–60 months for the embedded chart. `GetChartPage` counts `offset`
+from the newest covered month and returns up to `limit` months in chronological order. A supplied
+`revision` must match the same user's history, transfer mode and time zone. Page parameters never
+supply SQL identity or grant access. New chart pages omit totals, `page.previous` and `page.next`.
+Requests without `chart_limit` in 6.1 and legacy requests in 6.4 retain the old fields and errors
+until retirement under FIN-881.
 period_snapshot.time_zone is captured from its own ingest batch.
 See docs/server.md and docs/schema.md for invariants and rollout. The separate FIN-416 copy PR owns balance
 caption/annual forecast title; do not fold unrelated copy changes into this runtime increment.
