@@ -70,7 +70,7 @@ FIN-666 requires an idempotency key on all four passkey POSTs and bearer authent
 
 FIN-147 supersedes the FIN-521 consent-specific retry. GetConsentDocument and GetProfile share the user connection and the standard go-grpc UNAVAILABLE retry policy. Preserve verified identity and request metadata on every attempt and keep mutations out of transport retries. A silent peer can exhaust the five-second unary deadline. Node-loss recovery is verified by FIN-147 at the routing layer.
 
-FIN-431/FIN-432: an assistant chart point without bounds retains its value/range with partial coverage and absent data dates. Non-finite typed chart/rows numbers use the existing unsupported block with alt_text at the same index, including history, snapshots and block events. Opaque analytics Struct data is unchanged. Encode ordinary JSON before committing success; encoding failures return generic INTERNAL_ERROR with retryable=false, never raw data or an empty 2xx body. Transport write failures after commit cannot be rewritten.
+FIN-431/FIN-432: an assistant chart point without bounds retains its value/range with partial coverage and absent data dates. Cover representable chart and row values in automated tests of history, snapshots and block events (FIN-878). Opaque analytics Struct data is unchanged. Encode ordinary JSON before committing success; encoding failures return generic INTERNAL_ERROR with retryable=false, never raw data or an empty 2xx body. Transport write failures after commit cannot be rewritten.
 
 ## Security
 
@@ -213,7 +213,7 @@ No financial calculation, pairing, category choice or tenant authorization moves
 
 FIN-368: source conversion preserves open `unverified`/`time_zone` codes and ready Russian fallback text in history, snapshots and source events. Internal revision vectors never become REST fields.
 
-An unmapped gRPC freshness enum also produces `unverified` with its ready text and the bounded translation metric, including mixed known/unknown reasons. Empty `changed_since` is reserved for confirmed equality. The new full public source/encoding flows are API-only; component integration composes neighbor gRPC/source mapping or HTTP/JWT/rest validation with a probe RPC, without the full public API assembly.
+An unmapped gRPC freshness enum also produces `unverified` with its ready text, including mixed known/unknown reasons. Empty `changed_since` is reserved for confirmed equality. The new full public source/encoding flows are API-only; component integration composes neighbor gRPC/source mapping or HTTP/JWT/rest validation with a probe RPC, without the full public API assembly.
 
 The canonical OpenAPI validates examples and defaults. The admission guard rejects unsupported, empty or repeated Content-Encoding before JSON body reads on the seven FIN-339/FIN-657 operations and both passkey completion operations. Invalid encoding requests connection close and skips the application drain. Auth, gates and other body/upload policies retain their order.
 

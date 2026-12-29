@@ -4,7 +4,8 @@
 FIN-368 rollout requires revision-capable bank-statement-data and analytics with complete acknowledged vectors for consumed snapshots before BFF/assistant. Legacy snapshots stay unknown until recalculation; empty vectors cannot certify a monthly chart. BFF must understand freshness codes before assistant emits them. Current-version evidence ignores obsolete wall-clock fields.
 
 The common catalog Block.id is optional: actual analytics sends an anonymous heading.
-FinancialData accepts it without synthesizing IDs while retaining primitive/state/lock/number guards.
+FinancialData accepts it without synthesizing IDs. Cover primitive types, states, locks and numbers in
+automated tests (FIN-878).
 
 The `assistant` service of «Понятные финансы» (B2C personal finance: OFX statement import from T-Bank, operations,
 analytics, LLM assistant): questions to Alice AI with function calling, the answer stream, dialogue history, the daily
@@ -182,10 +183,9 @@ the PR with why it is needed.
   `time.Local` or the server's zone; `now()` in SQL only for technical columns (`created_at`, outbox schedule).
   Durations for metrics and timeouts may use `time.Now()` / `time.Since`.
 - Money: integer minor units (`int64`, `_minor`), never floats; the sign follows the contract.
-- Tolerance of what the service does not know yet: an enum value of another service it does not know (newer
-  producer) follows the rule of that field in grpc-api.md 8 — hide the field or fail the call with an alert — never
-  a panic or a silent default that changes meaning; an unknown field is ignored (protobuf does it). A new enum
-  value or error metadata key follows the rollout order of grpc-api.md 5.1 and 8.
+- Follow the contract's mapping for open codes and enum values (grpc-api.md 8). Cover unknown values
+  in automated tests (FIN-878). Avoid panics and silent defaults that change meaning. Ignore unknown
+  protobuf fields. A new enum value or error metadata key follows the rollout order of grpc-api.md 5.1 and 8.
 - Dev-only hooks — `AUTH_MODE=insecure-dev`, dev verifiers and tokens, reflection, test helpers — stay unreachable
   outside `ENV=dev`: config rejects them, and code must not add another way around it.
 - Logs: `slog` `*Context` methods; no tokens, DSNs, statement contents or assistant dialogue in logs or errors.
